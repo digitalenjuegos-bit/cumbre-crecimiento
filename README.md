@@ -29,3 +29,10 @@ Juego original de escalada de plataformas en 2D (estilo caricatura) para Econom�
 ## Paracaídas
 
 Cada partida trae 2 paracaídas. Se abren solos cuando el escalador cae y ya no puede alcanzar ninguna plataforma cercana debajo; se abre uno solo por caída y el botón de salto no lo cierra (si todavía le queda el doble salto, primero puede salvarse con él). Con el paracaídas abierto la caída es lenta (2,4 m/s) y se puede guiar con ◀ ▶ hasta una plataforma; si aterriza así, la caída no cuenta en el ranking. Si aun así baja hasta debajo del punto de control, vuelve a él y la caída sí cuenta. El contador 🪂 está junto a la energía.
+
+## Personajes
+
+En la portada, el botón del personaje abre una galería con 10 escaladores propios (`juego/personajes.js`), todos redondos como Chispa. Cada uno tiene una ventaja y una desventaja de física; Chispa es el equilibrado. El personaje se recuerda en cada equipo y queda fijo durante la partida (se guarda en el estado). En el panel, el ajuste «Personajes» de cada ADA permite «Solo Equilibrado»: todos juegan con Chispa y se avisa al empezar.
+
+Equilibrio medido con el robot (15 preguntas, energía justa, 60 % de aciertos, 10 partidas con distinta torpeza): altura media entre 72 % y 78 % de la torre para todos, con Chispa en 74 %; caídas medias entre 4,1 y 5,3.
+

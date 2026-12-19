@@ -243,6 +243,32 @@ export function crearEscena(canvas) {
   const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.38, 0.55, 0); cuerpo.add(hom);
     hom.add(pieza(G.capsula, mChaqueta, [0, -0.09, 0], [0.05, 0.05, 0.05], 0.03));
     hom.add(pieza(G.esfera, M('#ffffff'), [0, -0.19, 0], [0.065, 0.065, 0.065], 0.025)); return hom; });
+  /* Rasgos de cada personaje (ver personajes.js): uno visible a la vez */
+  const rasgos = {};
+  const mRasgo = M('#ffffff'), mOscuro = M('#23243a');
+  rasgos.chanchito = new THREE.Group();
+  rasgos.chanchito.add(pieza(G.cil, M('#ff7f9e'), [0, -0.04, 0.42], [0.13, 0.06, 0.13], 0.03)); rasgos.chanchito.children[0].rotation.x = Math.PI / 2;
+  [-1, 1].forEach(sx => { rasgos.chanchito.add(pieza(G.esferaB, mOscuro, [sx * 0.045, -0.04, 0.455], [0.025, 0.03, 0.01], 0)); rasgos.chanchito.add(pieza(G.cono, M('#ff7f9e'), [sx * 0.3, 0.33, 0.02], [0.09, 0.13, 0.06], 0.02)); });
+  rasgos.orejas = new THREE.Group(); [-1, 1].forEach(sx => { const o = pieza(G.capsula, M('#fff4c2'), [sx * 0.14, 0.55, -0.08], [0.07, 0.2, 0.05], 0.03); o.rotation.z = -sx * 0.2; rasgos.orejas.add(o); });
+  rasgos.rayo = new THREE.Group(); const mRayo = M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.5 });
+  [[0.03, -0.1, -0.5], [-0.02, -0.22, 0.5], [0.03, -0.33, -0.5]].forEach(([x, y, rz]) => { const b = pieza(G.caja, mRayo, [x, y, 0.4], [0.05, 0.14, 0.02], 0.02); b.rotation.z = rz; rasgos.rayo.add(b); });
+  rasgos.aletas = new THREE.Group(); [-1, 1].forEach(sx => { const a = pieza(G.esfera, mRasgo, [sx * 0.46, 0, -0.05], [0.22, 0.07, 0.16], 0.03); a.rotation.z = sx * 0.4; rasgos.aletas.add(a); });
+  rasgos.antena = new THREE.Group(); rasgos.antena.add(pieza(G.cil, mOscuro, [0, 0.56, -0.05], [0.015, 0.2, 0.015], 0), pieza(G.esfera, M('#e8434f', { emissive: '#e8434f', emissiveIntensity: 0.4 }), [0, 0.68, -0.05], [0.07, 0.07, 0.07], 0.02));
+  rasgos.armadura = new THREE.Group(); const mMetal = M('#c9d0dc');
+  rasgos.armadura.add(pieza(new THREE.TorusGeometry(0.4, 0.06, 8, 24), mMetal, [0, -0.12, 0], [1, 1, 1], 0.03)); rasgos.armadura.children[0].rotation.x = Math.PI / 2;
+  [-1, 1].forEach(sx => rasgos.armadura.add(pieza(G.esfera, mMetal, [sx * 0.36, 0.06, 0], [0.14, 0.1, 0.14], 0.03)));
+  rasgos.goggles = new THREE.Group(); const mBorde = M('#e8a33d');
+  [-1, 1].forEach(sx => { const g = pieza(G.cil, mBorde, [sx * 0.12, 0.25, 0.3], [0.09, 0.04, 0.09], 0.02); g.rotation.x = Math.PI / 2.6; rasgos.goggles.add(g); rasgos.goggles.add(pieza(G.esferaB, M('#7fd3f7', { emissive: '#7fd3f7', emissiveIntensity: 0.3 }), [sx * 0.12, 0.26, 0.33], [0.065, 0.05, 0.02], 0)); });
+  rasgos.cola = new THREE.Group(); const cola = pieza(new THREE.TorusGeometry(0.14, 0.045, 8, 18, Math.PI * 1.5), M('#ff6fae'), [0, -0.15, -0.42], [1, 1, 1], 0.03); cola.rotation.y = Math.PI / 2; rasgos.cola.add(cola);
+  Object.values(rasgos).forEach(g => { g.visible = false; cabeza.add(g); });
+  /* Resortes bajo los zapatos (Rebote) */
+  const resortes = piernas.map(cad => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 14), M('#9aa3b5')); t.rotation.x = Math.PI / 2; t.position.set(0, -0.24 - k * 0.05, 0.03); g.add(t); } g.visible = false; cad.add(g); return g; });
+  const personajeVisual = def => {
+    mChaqueta.color.set(def.color); mCasco.color.set(def.gorra);
+    cabeza.scale.set(def.forma[0], def.forma[1], def.forma[2]);
+    Object.entries(rasgos).forEach(([k, g]) => { g.visible = k === def.rasgo; });
+    resortes.forEach(g => { g.visible = def.rasgo === 'resortes'; });
+  };
   /* Accesorios que se desbloquean con los metros escalados en el año */
   const acc = {};
   acc.gafas = new THREE.Group(); [-1, 1].forEach(sx => acc.gafas.add(pieza(G.esferaB, M('#1b1d2e'), [sx * 0.15, 0.08, 0.42], [0.12, 0.1, 0.03], 0.02)));
@@ -452,5 +478,5 @@ export function crearEscena(canvas) {
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
     renderer.render(scene, camera);
   }
-  return { accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }

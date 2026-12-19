@@ -124,3 +124,30 @@ body.tactil .cc-responder small { display: none; }
 .cc-paraca { margin-left: 10px; }
 .cc-paraca b { color: #2f7de1; font-size: 19px; }
 .cc-paraca.vacia { opacity: .45; }
+
+/* Personajes: botón en la portada y galería */
+.cc-pj-boton { display: flex; align-items: center; gap: 10px; margin: 6px auto 2px; padding: 8px 14px 8px 8px; max-width: 420px; width: 100%; background: rgba(255,255,255,.92); border: 3px solid #23243a; border-radius: 16px; box-shadow: 0 4px 0 #23243a; cursor: pointer; text-align: left; font: inherit; color: #23243a; }
+.cc-pj-boton:hover { transform: translateY(-1px); }
+.cc-pj-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cc-pj-txt b { font: 900 16px/1.1 system-ui, sans-serif; }
+.cc-pj-txt small { font: 600 12px/1.25 system-ui, sans-serif; color: #4a4d66; }
+.cc-pj-boton em { font: 900 12px/1 system-ui, sans-serif; font-style: normal; color: #2f7de1; white-space: nowrap; }
+.cc-avatar { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #23243a; background:
+  radial-gradient(circle at 35% 55%, #23243a 0 3px, #fff 3.5px 7px, transparent 7.5px),
+  radial-gradient(circle at 65% 55%, #23243a 0 3px, #fff 3.5px 7px, transparent 7.5px),
+  linear-gradient(var(--g) 0 34%, var(--c) 34%); }
+.cc-avatar::after { content: attr(data-ico); position: absolute; right: -8px; bottom: -6px; font-size: 16px; line-height: 1; }
+.cc-pj-galeria { max-width: 980px; width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; }
+.cc-pj-nota { margin: 0 0 10px; font-size: 14px; color: #4a4d66; }
+.cc-pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.cc-pj { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; background: #fff; border: 3px solid #d7dae6; border-radius: 14px; cursor: pointer; font: inherit; color: #23243a; text-align: center; }
+.cc-pj:hover { border-color: #9aa3b5; }
+.cc-pj.sel { border-color: #3bb273; box-shadow: 0 0 0 3px #3bb27355; background: #f1fbf4; }
+.cc-pj .cc-avatar { width: 54px; height: 54px; margin-bottom: 2px; }
+.cc-pj-nombre { font: 900 15px/1.1 system-ui, sans-serif; }
+.cc-pj-lema { font-size: 11px; color: #6a6d86; min-height: 2.4em; }
+.cc-pj-bien { font-size: 12px; font-weight: 700; color: #217a45; }
+.cc-pj-mal { font-size: 12px; font-weight: 700; color: #b3261e; }
+.cc-pj-barras { width: 100%; margin-top: 4px; display: grid; gap: 3px; }
+.cc-barra { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; font-size: 11px; text-align: left; }
+.cc-barra i { height: 7px; border-radius: 9px; background: linear-gradient(90deg, #ffb000 calc(var(--v) * 100%), #e6e8f0 0); }

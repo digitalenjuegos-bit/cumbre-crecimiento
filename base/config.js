@@ -23,7 +23,8 @@ export const JUEGO = {
     { clave: 'caidas', etiqueta: 'Caídas', formato: 'numero', orden: 'asc' }
   ],
   ajustesExtra: [
-    { clave: 'energia', etiqueta: 'Energía por respuesta correcta', opciones: [['generosa', 'Generosa (18 saltos)'], ['normal', 'Normal (14 saltos)'], ['justa', 'Justa (10 saltos)']], defecto: 'generosa' }
+    { clave: 'energia', etiqueta: 'Energía por respuesta correcta', opciones: [['generosa', 'Generosa (18 saltos)'], ['normal', 'Normal (14 saltos)'], ['justa', 'Justa (10 saltos)']], defecto: 'generosa' },
+    { clave: 'personajes', etiqueta: 'Personajes', opciones: [['libres', 'Libres (cada uno con ventaja y desventaja)'], ['equilibrado', 'Solo Equilibrado (todos con Chispa)']], defecto: 'libres' }
   ]
 };
 

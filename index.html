@@ -18,10 +18,18 @@
   <h1 class="cc-logo"><span>CUMBRE</span><small>DEL</small><span>CRECIMIENTO</span></h1>
   <p class="cc-lema">Responde · Gana energía · Escala la torre</p>
   <div id="inicio"></div>
-  <div class="cc-trajes-caja"><span>Elige tu traje</span><div class="cc-trajes" id="ccTrajes"></div></div>
+  <button class="cc-pj-boton" id="ccPjBoton" type="button" aria-label="Elegir personaje"><span class="cc-avatar" id="ccPjAvatar"></span><span class="cc-pj-txt"><b id="ccPjNombre">Chispa</b><small id="ccPjLema"></small></span><em>CAMBIAR ▸</em></button>
   <div class="cc-portada-row"><button class="ev-btn azul" id="ccComo" type="button">CÓMO JUGAR</button></div>
   <p class="cc-pie">8 ETAPAS · ⚡ ENERGÍA · 1 INTENTO</p>
 </section>
+<div class="ev-overlay" id="ccPjCapa" hidden role="dialog" aria-modal="true" aria-label="Elige tu personaje">
+  <div class="ev-card cc-pj-galeria">
+    <h2>ELIGE TU PERSONAJE</h2>
+    <p class="cc-pj-nota">Cada uno es bueno en algo y malo en otra cosa. Ninguno gana solo: lo que más cuenta son tus respuestas.</p>
+    <div class="cc-pj-grid" id="ccPjGrid"></div>
+    <div class="ev-row"><button class="ev-btn verde" id="ccPjListo" type="button">LISTO ▸</button></div>
+  </div>
+</div>
 <div class="ev-overlay" id="ccComoCapa" hidden role="dialog" aria-modal="true">
   <div class="ev-card cc-como">
     <h2>CÓMO JUGAR</h2>
@@ -31,6 +39,7 @@
       <li><b>Si caes, pierdes altura.</b> Las nubes con bandera roja y las plataformas con bandera verde guardan tu avance: si caes, vuelves a la última que pisaste.</li>
       <li><b>Más arriba</b> hay plataformas que se mueven de lado o suben y bajan, otras frágiles que se derrumban como una recesión, objetos que caen y trampolines verdes que te lanzan alto gratis. Recoge los ⚡ que flotan.</li>
       <li><b>Doble salto:</b> en el aire puedes saltar una vez más (gasta 1 ⚡). <b>Racha:</b> dos aciertos seguidos te dan energía extra y un aura dorada.</li>
+      <li><b>Personajes:</b> en la portada elige entre 10 escaladores. Cada uno tiene una ventaja y una desventaja; tu docente puede pedir que todos usen a Chispa, el equilibrado.</li>
       <li><b>Paracaídas:</b> tienes 2 por partida. Si caes al vacío se abre solo y frena la caída: guíalo con ◀ ▶ hasta una plataforma y la caída no cuenta.</li>
       <li><b>Superpoderes:</b> con 3 aciertos seguidos aparece un 🎁 regalo más adelante. Tócalo para un poder corto: 🛡️ escudo, 🚀 súper salto, 🧲 imán de energía o 🕊️ alas.</li>
       <li><b>Recompensas:</b> los metros que subes se suman durante el año y desbloquean accesorios para tu escalador (gafas, bufanda, sombrero, capa y corona).</li>
