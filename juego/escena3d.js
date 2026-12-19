@@ -147,7 +147,7 @@ export function crearEscena(canvas) {
     if (tipo === 0) { cuerpo.add(pieza(G.esfera, M('#b8875a'), [0, 0, 0], [0.42, 0.38, 0.42])); cuerpo.add(pieza(G.cil, M('#7a5232'), [0, 0.38, 0], [0.12, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.caja, M('#3a2a1a'), [0, 0, 0.4], [0.24, 0.05, 0.02], 0)); }
     else if (tipo === 1) { cuerpo.add(pieza(G.caja, M('#d9534f'), [0, 0, 0], [0.7, 0.6, 0.6])); cuerpo.add(pieza(G.caja, M('#ffffff'), [0, 0, 0.31], [0.4, 0.08, 0.01], 0)); }
     else { cuerpo.add(pieza(G.cil, M('#6b7a8f'), [0, 0, 0], [0.1, 0.7, 0.1], 0.03)); cuerpo.add(pieza(G.caja, M('#6b7a8f'), [0, -0.3, 0], [0.7, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.esfera, M('#6b7a8f'), [0, 0.38, 0], [0.14], 0.03)); }
-    const rayo = new THREE.Mesh(G.caja, matAviso); rayo.scale.set(0.9, 14, 0.05); g.add(rayo); g.userData = { cuerpo, rayo };
+    const rayo = new THREE.Mesh(G.caja, matAviso); rayo.scale.set(0.9, 26, 0.05); g.add(rayo); g.userData = { cuerpo, rayo };
     grupoCaidas.add(g); return g;
   }
   /* Escenas de fondo de cada etapa (sin contorno, para que pesen poco) */
@@ -332,7 +332,7 @@ export function crearEscena(canvas) {
     const vivos = new Set();
     (e.caidas || []).forEach(o => { vivos.add(o.id); let g = mallasCaida.get(o.id); if (!g) { g = mallaCaida(o.tipo); mallasCaida.set(o.id, g); }
       g.position.set(o.x, o.y, 0.1); g.userData.cuerpo.rotation.z = o.aviso > 0 ? 0 : t / 180;
-      g.userData.rayo.visible = o.aviso > 0; g.userData.rayo.position.y = -7; matAviso.opacity = 0.18 + Math.abs(Math.sin(t / 90)) * 0.25; });
+      g.userData.rayo.visible = false; g.userData.rayo.position.y = -13; g.userData.cuerpo.visible = o.aviso <= 0; matAviso.opacity = 0.18 + Math.abs(Math.sin(t / 90)) * 0.25; });
     mallasCaida.forEach((g, id) => { if (!vivos.has(id)) { grupoCaidas.remove(g); mallasCaida.delete(id); } });
 
     /* Escalador: estirar y aplastar, carrera, brazos, mirada */

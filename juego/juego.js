@@ -194,7 +194,7 @@ const adelante = () => { const n = plats[Math.min(plats.length - 1, yo.plat + 1)
 function peligros(dt) {
   const et = etapaDe(Math.max(1, yo.plat));
   if (et >= 2 && !st.cumbre) { caidaT -= dt; if (caidaT <= 0) { caidaT = Math.max(1.5, 5.2 - et * 0.5) * (0.7 + Math.random() * 0.6);
-    caidas.push({ id: caidaId++, x: yo.x + adelante() * (0.5 + Math.random() * 3.5), y: yo.y + 9, vy: 0, aviso: 0.9, tipo: Math.floor(Math.random() * 3) }); } }
+    caidas.push({ id: caidaId++, x: yo.x + adelante() * (0.5 + Math.random() * 3.5), y: yo.y + 17, vy: -4, aviso: 0, tipo: Math.floor(Math.random() * 3) }); } }
   caidas.forEach(o => {
     if (o.aviso > 0) { o.aviso -= dt; return; }
     o.vy = Math.max(-16, o.vy - 20 * dt); o.y += o.vy * dt;
@@ -202,7 +202,7 @@ function peligros(dt) {
       o.fuera = true; st.golpes = (st.golpes || 0) + 1; yo.vx = (yo.x >= o.x ? 1 : -1) * 7; yo.vy = 3.5; yo.enSuelo = false; yo.despegue = yo.y;
       sonar.crujir(); if (E3) { E3.cara('triste', 1.2); E3.chispear(o.x, o.y, '#ff6b5e', 16, 1.2); E3.texto(yo.x, yo.y + 1, '¡Golpe!', 'mal'); E3.sacudir(0.6); }
     }
-    if (o.y < yo.y - 16) o.fuera = true;
+    if (o.y < yo.y - 18) o.fuera = true;
   });
   caidas = caidas.filter(o => !o.fuera);
 }
