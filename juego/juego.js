@@ -74,7 +74,11 @@ requestAnimationFrame(cuadroPortada);
 $('ccComo').addEventListener('click', () => { $('ccComoCapa').hidden = false; });
 /* Elegir personaje (se recuerda en este equipo): galería con ventajas, desventajas y barras */
 const ICONO = { chanchito: '🐷', orejas: '🐰', rayo: '⚡', aletas: '🍃', antena: '🧲', armadura: '🛡️', goggles: '🪂', cola: '🌀', resortes: '🔁' };
-const avatar = (span, d) => { span.style.setProperty('--c', d.color); span.style.setProperty('--g', d.gorra); span.dataset.ico = ICONO[d.rasgo] || ''; };
+let nAvatar = 0;
+const avatar = (span, d) => {
+  span.style.setProperty('--c', d.color); span.style.setProperty('--g', d.gorra); span.dataset.ico = ICONO[d.rasgo] || ''; span.dataset.anim = d.rasgo || 'base';
+  if (!span.querySelector('.cc-ojos')) { span.innerHTML = '<i class="cc-ojos"></i>'; span.style.setProperty('--retraso', (nAvatar++ % 7) * -0.37 + 's'); }
+};
 function ponerPersonaje(id) {
   const d = personaje(id); localStorage.setItem(LS + 'pj', d.id); if (E3) E3.personaje(d);
   avatar($('ccPjAvatar'), d); $('ccPjNombre').textContent = d.nombre; $('ccPjLema').textContent = d.lema;

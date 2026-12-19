@@ -133,9 +133,34 @@ body.tactil .cc-responder small { display: none; }
 .cc-pj-txt small { font: 600 12px/1.25 system-ui, sans-serif; color: #4a4d66; }
 .cc-pj-boton em { font: 900 12px/1 system-ui, sans-serif; font-style: normal; color: #2f7de1; white-space: nowrap; }
 .cc-avatar { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #23243a; background:
+  linear-gradient(var(--g) 0 34%, var(--c) 34%);
+  animation: ccFlotar 2.4s ease-in-out infinite var(--retraso, 0s); }
+.cc-ojos { position: absolute; inset: 0; border-radius: 50%; background:
   radial-gradient(circle at 35% 55%, #23243a 0 3px, #fff 3.5px 7px, transparent 7.5px),
-  radial-gradient(circle at 65% 55%, #23243a 0 3px, #fff 3.5px 7px, transparent 7.5px),
-  linear-gradient(var(--g) 0 34%, var(--c) 34%); }
+  radial-gradient(circle at 65% 55%, #23243a 0 3px, #fff 3.5px 7px, transparent 7.5px);
+  transform-origin: 50% 55%; animation: ccParpadeo 4.2s infinite var(--retraso, 0s); }
+.cc-avatar::after { animation: ccInsignia 1.8s ease-in-out infinite var(--retraso, 0s); transform-origin: 50% 80%; }
+/* Cada personaje se mueve a su manera */
+.cc-avatar[data-anim="orejas"], .cc-avatar[data-anim="resortes"] { animation-name: ccBrinco; animation-duration: 1.1s; }
+.cc-avatar[data-anim="rayo"] { animation-name: ccCorrer; animation-duration: 0.9s; }
+.cc-avatar[data-anim="aletas"], .cc-avatar[data-anim="goggles"] { animation-name: ccPlanear; animation-duration: 3s; }
+.cc-avatar[data-anim="antena"] { animation-name: ccLatir; animation-duration: 1.4s; }
+.cc-avatar[data-anim="armadura"] { animation-name: ccFirme; animation-duration: 3.2s; }
+.cc-avatar[data-anim="cola"] { animation-name: ccGiro; animation-duration: 2.6s; }
+.cc-avatar[data-anim="chanchito"] { animation-name: ccBalanceo; animation-duration: 1.6s; }
+.cc-pj:hover .cc-avatar, .cc-pj.sel .cc-avatar { animation-name: ccFeliz; animation-duration: 0.6s; }
+@keyframes ccFlotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes ccBrinco { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.12, 0.88); } 45% { transform: translateY(-9px) scale(0.92, 1.08); } 75% { transform: translateY(0) scale(1.08, 0.92); } }
+@keyframes ccCorrer { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(3px) rotate(6deg); } 75% { transform: translateX(-3px) rotate(-6deg); } }
+@keyframes ccPlanear { 0%, 100% { transform: translate(0, 0) rotate(-6deg); } 50% { transform: translate(0, -6px) rotate(6deg); } }
+@keyframes ccLatir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes ccFirme { 0%, 80%, 100% { transform: translateY(0); } 86% { transform: translateY(-3px); } 92% { transform: translateY(1px) scale(1.05, 0.95); } }
+@keyframes ccGiro { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+@keyframes ccBalanceo { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes ccFeliz { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-7px) scale(1.1); } }
+@keyframes ccParpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes ccInsignia { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .cc-avatar, .cc-avatar::after, .cc-ojos { animation: none !important; } }
 .cc-avatar::after { content: attr(data-ico); position: absolute; right: -8px; bottom: -6px; font-size: 16px; line-height: 1; }
 .cc-pj-galeria { max-width: 980px; width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; }
 .cc-pj-nota { margin: 0 0 10px; font-size: 14px; color: #4a4d66; }
