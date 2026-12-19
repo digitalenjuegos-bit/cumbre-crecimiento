@@ -34,12 +34,13 @@ function generar(numPlat) {
     if (piso) { x += dir * (3 + 2.6 + r() * 1.5); plats.push({ x, y, w: 6, tipo: 'piso', forma: 'nube', bandera: true, final: i === P }); x += dir * 3; dir = -dir; continue; }
     if (et >= 1 && i % 10 > 2 && i % 10 < 8 && r() < 0.07 + et * 0.02) dir = -dir;
     const forma = NOMBRES_FORMA[Math.floor(r() * NOMBRES_FORMA.length)];
-    const w = Math.max(1.1, FORMAS[forma] - et * 0.11);   /* más angostas arriba */
+    const control = i % 10 === 5;   /* punto de control a mitad de camino entre dos nubes */
+    const w = control ? Math.max(2.4, FORMAS[forma]) : Math.max(1.1, FORMAS[forma] - et * 0.11);   /* más angostas arriba */
     x += dir * (w / 2 + (escalon ? 0.7 + r() * 0.6 : 2.6 + r() * 2.2 + et * 0.1));   /* hueco entre plataformas, más largo en las etapas altas */
     const pf = et >= 2 ? 0.16 + et * 0.025 : 0, pm = et >= 1 ? 0.22 + et * 0.03 : 0;   /* frágiles desde la etapa 3, móviles desde la 2, cada vez más */
     const pe = et >= 3 ? 0.1 + (et - 3) * 0.04 : 0;   /* elevadores (suben y bajan) desde la etapa 4 */
-    const q = r(), tipo = q < pf ? 'fragil' : q < pf + pm ? 'movil' : q < pf + pm + pe ? 'elevador' : et >= 1 && q >= 0.93 ? 'resorte' : 'normal';
-    const p = { x, y, w: tipo === 'resorte' ? 1.6 : w, tipo, forma: tipo === 'resorte' ? 'resorte' : forma };
+    const q = r(), tipo = control ? 'normal' : q < pf ? 'fragil' : q < pf + pm ? 'movil' : q < pf + pm + pe ? 'elevador' : et >= 1 && q >= 0.93 ? 'resorte' : 'normal';
+    const p = { x, y, w: tipo === 'resorte' ? 1.6 : w, tipo, forma: tipo === 'resorte' ? 'resorte' : forma, control };
     if (tipo === 'elevador') { p.ampY = 0.7 + r() * 0.5 + et * 0.06; p.vel = 0.9 + r() * 0.5 + et * 0.08; p.fase = r() * 6; }
     if (tipo === 'movil') { p.amp = Math.min(0.8 + et * 0.08, 1.2); p.vel = 0.9 + r() * 0.7 + et * 0.12; p.fase = r() * 6; if (p.amp < 0.4) p.tipo = 'normal'; }
     plats.push(p);
@@ -283,9 +284,9 @@ function aterrizar(i, top) {
   }
   if (cayo > 3.6) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
   if (p.tipo === 'fragil' && !(p.temblorT > 0)) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
-  if (p.tipo === 'piso' && i > st.piso) {
-    st.piso = i; if (E3) { E3.confeti(xDe(i) + p.w / 2 - 0.4, yo.y + 1.6, 50); E3.sacudir(0.3); } sonar.bandera();
-    if (i < plats.length - 1) avisar('🚩 Bandera: si caes, vuelves a esta nube.');
+  if ((p.tipo === 'piso' || p.control) && i > st.piso) {
+    st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); if (p.control) E3.texto(yo.x, yo.y + 1, '¡Punto de control!'); } sonar.bandera();
+    if (i < plats.length - 1) avisar(p.control ? '🟢 Punto de control: si caes, vuelves aquí.' : '🚩 Bandera: si caes, vuelves a esta nube.');
   }
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }

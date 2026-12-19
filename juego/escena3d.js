@@ -133,6 +133,10 @@ export function crearEscena(canvas) {
       g.add(pieza(G.caja, M('#c9ced8'), [0, -1.95, 0], [w * 0.9, 0.35, 1.2], 0.05));
     }
     if (p.tipo === 'fragil') g.traverse(o => { if (o.isMesh && o.material !== TINTA) { o.material = o.material.clone(); o.material.color.offsetHSL(0, -0.25, -0.1); } });
+    if (p.control) {   /* banderín verde de punto de control */
+      g.add(pieza(G.cil, M('#e8e8f0'), [w / 2 - 0.2, 1.05, -0.35], [0.06, 2.1, 0.06], 0.03));
+      const tela = pieza(G.caja, M('#36c26b'), [w / 2 + 0.22, 1.85, -0.35], [0.8, 0.5, 0.04], 0.03); g.add(tela); g.userData.bandera = tela;
+    }
     if (p.tipo === 'elevador') { [-1, 1].forEach(s => { const c = pieza(G.cono, M('#ffe14a'), [w / 2 + 0.3, s * 0.35 - 0.15, 0], [0.15, 0.26, 0.15], 0.03); if (s < 0) c.rotation.z = Math.PI; g.add(c); }); }
     if (p.tipo === 'movil') { const fl = new THREE.Group(); [-1, 1].forEach(s => { const c = pieza(G.cono, M('#ffffff'), [s * (w / 2 + 0.35), -0.2, 0], [0.16, 0.3, 0.16], 0.03); c.rotation.z = -s * Math.PI / 2; fl.add(c); }); g.add(fl); }
     return g;
