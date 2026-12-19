@@ -44,7 +44,7 @@ function generar(numPlat) {
 }
 
 /* ══════════ Escena y portada ══════════ */
-const E3 = crearEscena($('ccEscena'));
+const E3 = crearEscena($('ccEscena')); window.__E3 = E3;   /* solo para pruebas */
 if (!E3) document.body.insertAdjacentHTML('afterbegin', '<p class="cc-sin3d">Este equipo no puede mostrar gráficos 3D (WebGL). Prueba con otro navegador o computador.</p>');
 generar(80); if (E3) E3.construir(plats, etapaDe);
 const yo = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, enSuelo: true, plat: 0, aplastaT: 0, coyote: 0, buffer: 0, despegue: 0, dobleUsado: false };
@@ -53,7 +53,7 @@ function cuadroPortada(t) {
   if (!portada || !E3) return;
   /* El escalador de la portada salta solo entre el piso y la primera plataforma */
   const fase = (t / 1100) % 2, h = Math.max(0, Math.sin(Math.min(1, fase) * Math.PI)) * 1.6;
-  yo.y = h; yo.x = -1 + Math.sin(t / 1800) * 1.5; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
+  yo.y = h; yo.x = (innerWidth / innerHeight < 0.75 ? 0 : 6.2) + Math.sin(t / 1800) * 0.5; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
   E3.render({ portada: true, yo, plats, orbes, etapa: 0, racha: 2, sueloBajo: 0 }, t);
   requestAnimationFrame(cuadroPortada);
 }
@@ -83,7 +83,7 @@ document.body.classList.remove('en-portada'); $('juego').hidden = false;
 const N = sesion.preguntas.length;
 const E_OK = ENERGIA[sesion.ajustes.energia] || ENERGIA.generosa, E_MAL = Math.max(3, Math.round(E_OK / 3));
 /* Altura de la torre: con todo correcto se llega a la cumbre con algo de margen para errores de salto */
-generar(Math.max(30, Math.min(200, Math.round(N * E_OK * 0.62 / 10) * 10)));
+generar(Math.max(30, Math.min(200, Math.round(N * E_OK * 0.9 / 10) * 10)));
 if (E3) E3.construir(plats, etapaDe);
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
 let st = Object.assign({ fase: 'escalar', x: 0, y: 0, energia: 3, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0 }, sesion.estadoGuardado || {});
@@ -127,7 +127,7 @@ function responder(p, i) {
   if (respondidas.has(p.pos)) return;
   const r = sesion.responder(p.pos, i); respondidas.add(p.pos);
   st.racha = r.ok ? st.racha + 1 : 0; if (E3) E3.cara(r.ok ? 'feliz' : 'triste', 2);
-  const extraRacha = st.racha >= 2 ? Math.min(6, (st.racha - 1) * 2) : 0;
+  const extraRacha = st.racha >= 2 ? Math.min(3, st.racha - 1) : 0;
   const gana = (r.ok ? E_OK : E_MAL) + extraRacha; st.energia += gana; pulso();
   if (E3) { if (r.ok) { E3.confeti(yo.x, yo.y + 1, 30); E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); } }
   (r.ok ? sonar.acierto : sonar.fallo)();

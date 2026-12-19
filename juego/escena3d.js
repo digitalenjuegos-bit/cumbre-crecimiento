@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
 
+
 export const ETAPAS = [
   { nombre: 'Agricultura', cielo: ['#6fd0ff', '#d9f4ff'] },
   { nombre: 'Artesanía', cielo: ['#64c2fb', '#cdeeff'] },
@@ -51,6 +52,12 @@ export function crearEscena(canvas) {
   const G = { caja: new THREE.BoxGeometry(1, 1, 1), esfera: new THREE.SphereGeometry(1, 20, 14), esferaB: new THREE.SphereGeometry(1, 10, 8),
     cil: new THREE.CylinderGeometry(1, 1, 1, 18), cono: new THREE.ConeGeometry(1, 1, 18), octa: new THREE.OctahedronGeometry(1, 0),
     capsula: new THREE.CapsuleGeometry(1, 1, 6, 14), toro: new THREE.TorusGeometry(1, 0.12, 8, 32), rueda: new THREE.CylinderGeometry(1, 1, 0.2, 16) };
+  /* Halo de luz: un sprite con degradado que se suma al color (brillo barato) */
+  const texHalo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const halos = [];
+  function halo(color, tam, latido = 0) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHalo, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+    sp.scale.setScalar(tam); sp.userData = { tam, latido, f: Math.random() * 6 }; if (latido) halos.push(sp); return sp; }
   /* Pieza con contorno: la misma forma un poco más grande, negra y vista por dentro */
   function pieza(geo, mat, [x = 0, y = 0, z = 0] = [], [sx = 1, sy = sx, sz = sx] = [], borde = 0.06) {
     const g = new THREE.Group(), m = new THREE.Mesh(geo, mat); g.add(m);
@@ -115,7 +122,7 @@ export function crearEscena(canvas) {
       g.add(pieza(G.caja, M('#a8743f'), [0, -0.2, 0], [w, 0.4, 0.7], 0.05));
       g.add(pieza(G.caja, M('#9aa3ad'), [-w / 2 + 0.25, -0.2, 0], [0.55, 0.55, 0.85], 0.05));
       g.add(pieza(G.cil, M('#4a4a5a'), [w / 4, -0.6, 0], [0.02, 0.5, 0.02], 0));
-      const farol = pieza(G.caja, M('#ffe27a', { emissive: '#ffb000', emissiveIntensity: 0.9 }), [w / 4, -1.0, 0], [0.3, 0.38, 0.3], 0.04); g.add(farol); g.userData.farol = farol;
+      const farol = pieza(G.caja, M('#ffe27a', { emissive: '#ffb000', emissiveIntensity: 0.9 }), [w / 4, -1.0, 0], [0.3, 0.38, 0.3], 0.04); g.add(farol); g.userData.farol = farol; const hf = halo('#ffc040', 1.6, 1); hf.position.set(w / 4, -1.0, 0.2); g.add(hf);
     } else if (f === 'resorte') {   /* trampolín: rebota sin gastar energía */
       g.add(pieza(G.cil, M('#4fd1a5'), [0, -0.1, 0], [w / 2, 0.2, 0.7], 0.05));
       const muelle = pieza(G.cil, M('#c8ccd8', { emissive: '#222', emissiveIntensity: 0.1 }), [0, -0.5, 0], [0.18, 0.6, 0.18], 0.03); g.add(muelle); g.userData.muelle = muelle;
@@ -131,10 +138,67 @@ export function crearEscena(canvas) {
   }
 
   let mallas = [];
-  function construir(plats) {
+  /* Escenas de fondo de cada etapa (sin contorno, para que pesen poco) */
+  const anim = [];   /* partes que se mueven: aspas, humo, llamas */
+  const B = (geo, c, pos, esc, extra) => pieza(geo, M(c, extra), pos, esc, 0);
+  function escenaEtapa(et) {
+    const g = new THREE.Group();
+    const casa = (x, z, c, techo) => { g.add(B(G.caja, c, [x, 0.6, z], [1.2, 1.2, 1])); const t = B(G.cono, techo, [x, 1.55, z], [0.95, 0.7, 0.8]); t.children[0].geometry = new THREE.ConeGeometry(1, 1, 4); t.rotation.y = Math.PI / 4; g.add(t); };
+    const aspas = (x, y, z, c, largo) => { const a = new THREE.Group(); a.position.set(x, y, z + 0.3); for (let k = 0; k < 3; k++) { const h = B(G.caja, c, [0, largo / 2, 0], [0.12, largo, 0.04]); const piv = new THREE.Group(); piv.rotation.z = k * Math.PI * 2 / 3; piv.add(h); a.add(piv); } g.add(a); anim.push({ o: a, tipo: 'gira', v: 1.2 }); };
+    if (et === 0) {   /* Agricultura: granero, molino, trigo */
+      g.add(B(G.caja, '#c8443a', [-1.5, 0.7, 0], [1.6, 1.4, 1.2])); casa(-1.5, 0, '#c8443a', '#7a4a2a');
+      g.add(B(G.cil, '#efe6d0', [1.4, 1.2, 0], [0.35, 2.4, 0.35])); aspas(1.4, 2.4, 0.35, '#ffffff', 1.3);
+      for (let k = 0; k < 6; k++) g.add(B(G.caja, '#f2c94c', [-0.2 + (k % 3) * 0.5, 0.25, 1 + Math.floor(k / 3) * 0.5], [0.4, 0.5, 0.3]));
+    } else if (et === 1) {   /* Artesanía: talleres y vasijas */
+      casa(-1.2, 0, '#e0b07a', '#a0522d'); casa(0.6, -0.4, '#d9c2a0', '#8a4a2a'); g.add(B(G.cil, '#9a9aa8', [0.9, 1.9, -0.4], [0.12, 0.8, 0.12]));
+      [['#c96b3a', -0.3], ['#d98b4a', 0.2], ['#a8563a', 0.7]].forEach(([c, x]) => g.add(B(G.esfera, c, [x, 0.25, 1.1], [0.25, 0.3, 0.25])));
+    } else if (et === 2) {   /* Industria: fábrica con chimeneas que echan humo */
+      g.add(B(G.caja, '#8a8f9a', [0, 0.8, 0], [3, 1.6, 1.4])); [-0.9, 0.3].forEach(x => { g.add(B(G.cil, '#6a6f7a', [x, 2.2, -0.3], [0.22, 1.6, 0.22]));
+        for (let k = 0; k < 3; k++) { const h = B(G.esferaB, '#e0e0e8', [x, 3.1 + k * 0.6, -0.3], [0.3, 0.3, 0.3]); g.add(h); anim.push({ o: h, tipo: 'humo', base: 3.1, f: k / 3 }); } });
+      for (let k = 0; k < 4; k++) g.add(B(G.caja, '#ffd27a', [-1.1 + k * 0.7, 0.9, 0.71], [0.35, 0.3, 0.02], { emissive: '#ffb000', emissiveIntensity: 0.6 }));
+      const eng = B(G.toro, '#c9a24a', [1.9, 1.2, 0.3], [0.5, 0.5, 2.5]); g.add(eng); anim.push({ o: eng, tipo: 'gira', v: 0.8 });
+    } else if (et === 3) {   /* Comercio: puestos con toldos y monedas */
+      [-1.2, 0.4].forEach((x, i) => { g.add(B(G.caja, '#c98a4b', [x, 0.4, 0], [1.2, 0.8, 0.8]));
+        for (let k = 0; k < 4; k++) g.add(B(G.caja, k % 2 ? '#ffffff' : (i ? '#3b8ad9' : '#ff4d5a'), [x - 0.45 + k * 0.3, 1.3, 0], [0.3, 0.12, 0.95])); });
+      for (let k = 0; k < 4; k++) g.add(B(G.cil, '#ffcc33', [1.6, 0.1 + k * 0.18, 0.5], [0.3, 0.15, 0.3], { emissive: '#6a4800', emissiveIntensity: 0.3 }));
+    } else if (et === 4) {   /* Servicios: edificios con ventanas encendidas y hospital */
+      [[-1.3, 2.4, '#7aa0c8'], [0, 3.2, '#9ab4d0'], [1.3, 1.8, '#f0f0f0']].forEach(([x, h, c]) => { g.add(B(G.caja, c, [x, h / 2, 0], [1, h, 1]));
+        for (let y = 0.5; y < h - 0.2; y += 0.55) [-0.25, 0.25].forEach(dx => g.add(B(G.caja, '#fff3a0', [x + dx, y, 0.51], [0.22, 0.25, 0.02], { emissive: '#ffd84a', emissiveIntensity: 0.7 }))); });
+      g.add(B(G.caja, '#ff4d5a', [1.3, 1.5, 0.52], [0.4, 0.12, 0.02])); g.add(B(G.caja, '#ff4d5a', [1.3, 1.5, 0.52], [0.12, 0.4, 0.02]));
+    } else if (et === 5) {   /* Tecnología: antena, pantallas y antena parabólica */
+      g.add(B(G.cil, '#c0c4d0', [-1.2, 1.6, 0], [0.08, 3.2, 0.08])); const luz = B(G.esferaB, '#ff4d5a', [-1.2, 3.25, 0], [0.12, 0.12, 0.12], { emissive: '#ff2030', emissiveIntensity: 1 }); g.add(luz); anim.push({ o: luz, tipo: 'parpadea' }); const hz = halo('#ff4050', 1.2); hz.position.copy(luz.position); g.add(hz); anim.push({ o: hz, tipo: 'parpadea' });
+      g.add(B(G.caja, '#2a2f4a', [0.5, 1, 0], [1.6, 1, 0.15])); g.add(B(G.caja, '#5fd0ff', [0.5, 1, 0.08], [1.4, 0.8, 0.02], { emissive: '#2aa0ff', emissiveIntensity: 0.9 }));
+      const plato = B(G.esfera, '#e0e4ee', [1.8, 0.7, 0], [0.5, 0.5, 0.2]); plato.rotation.x = -0.6; g.add(plato);
+    } else if (et === 6) {   /* Innovación: cohete con fuego y laboratorio */
+      g.add(B(G.cil, '#f0f0f5', [0.4, 1.4, 0], [0.35, 1.8, 0.35])); g.add(B(G.cono, '#ff4d5a', [0.4, 2.65, 0], [0.35, 0.7, 0.35])); g.add(B(G.esferaB, '#5fd0ff', [0.4, 1.8, 0.33], [0.13, 0.13, 0.05], { emissive: '#2aa0ff', emissiveIntensity: 0.6 }));
+      [-1, 1].forEach(sx => g.add(B(G.caja, '#ff4d5a', [0.4 + sx * 0.4, 0.6, 0], [0.25, 0.5, 0.06])));
+      const fuego = B(G.cono, '#ffb000', [0.4, 0.25, 0], [0.25, 0.6, 0.25], { emissive: '#ff6a00', emissiveIntensity: 1 }); fuego.rotation.x = Math.PI; g.add(fuego); anim.push({ o: fuego, tipo: 'llama' }); const hfu = halo('#ff8a20', 2.2, 1); hfu.position.set(0.4, 0.1, 0.2); g.add(hfu);
+      g.add(B(G.esfera, '#9fffc8', [-1.3, 0.4, 0.4], [0.3, 0.35, 0.3], { emissive: '#3fd08a', emissiveIntensity: 0.5 })); g.add(B(G.cil, '#c0c4d0', [-1.3, 0.85, 0.4], [0.08, 0.3, 0.08]));
+    } else {   /* Sostenibilidad: molinos de viento, paneles solares y árboles */
+      [-1.4, 0.2].forEach(x => { g.add(B(G.cil, '#f4f4f8', [x, 1.3, 0], [0.07, 2.6, 0.07])); aspas(x, 2.6, 0, '#f4f4f8', 1.1); });
+      for (let k = 0; k < 2; k++) { const pan = B(G.caja, '#2a3f8a', [1.3 + k * 0.7, 0.4, 0.6], [0.6, 0.04, 0.45], { emissive: '#1a2f7a', emissiveIntensity: 0.3 }); pan.rotation.x = -0.5; g.add(pan); }
+      [[-0.5, 0.9], [1.6, -0.5]].forEach(([x, z]) => { g.add(B(G.cil, '#7a5a3a', [x, 0.35, z], [0.08, 0.7, 0.08])); g.add(B(G.esferaB, '#3fae5a', [x, 0.95, z], [0.4, 0.45, 0.4])); });
+    }
+    return g;
+  }
+  const islasEtapa = new THREE.Group(); scene.add(islasEtapa);
+  function construir(plats, etapaDe) {
     mallas.forEach(m => scene.remove(m));
     mallas = plats.map(p => { const m = modelo(p); m.position.set(p.x, p.y, 0); scene.add(m); return m; });
+    /* Dos islas por etapa, a la altura de esa etapa, a ambos lados de la torre */
+    islasEtapa.clear(); anim.length = 0;
+    if (!etapaDe) return;
+    const rangos = {}; plats.forEach((p, i) => { const e = etapaDe(i); (rangos[e] = rangos[e] || []).push(p.y); });
+    Object.entries(rangos).forEach(([e, ys]) => { e = +e; const y0 = Math.min(...ys), y1 = Math.max(...ys);
+      [-1, 1].forEach((lado, k) => { const isla = new THREE.Group(), r = 3.2;
+        const roca = B(G.cono, '#8a6a4a', [0, -r * 0.55, 0], [r, r * 1.2, r * 0.8]); roca.rotation.x = Math.PI; isla.add(roca);
+        isla.add(B(G.cil, et_suelo(e), [0, -0.1, 0], [r, 0.3, r * 0.8]));
+        const esc = escenaEtapa(e); esc.position.y = 0.05; isla.add(esc);
+        isla.position.set(lado * (15 + k * 3 + (e % 2) * 3), y0 + (y1 - y0) * (0.3 + k * 0.4), -18 - (e % 3) * 4); isla.rotation.y = -lado * 0.35;
+        isla.userData = { f: e * 2 + k, y: isla.position.y }; islasEtapa.add(isla); }); });
+    fondo.visible = false;
   }
+  const et_suelo = e => ['#7bc74d', '#a8c860', '#8a9a7a', '#9ad06a', '#7bc7a0', '#6a8ac8', '#8a7ac8', '#5fc77a'][e] || '#7bc74d';
 
   /* ── Escalador: personaje propio con contorno ── */
   const yo = new THREE.Group(), cuerpo = new THREE.Group(); yo.add(cuerpo); scene.add(yo);
@@ -145,13 +209,19 @@ export function crearEscena(canvas) {
   const cabeza = new THREE.Group(); cabeza.position.y = 1.08; cuerpo.add(cabeza);
   cabeza.add(pieza(G.esfera, M('#ffd2a8'), [0, 0, 0], [0.27, 0.27, 0.27], 0.04));
   cabeza.add(pieza(G.esfera, mCasco, [0, 0.09, 0], [0.3, 0.19, 0.3], 0.04));
-  const linterna = pieza(G.cil, M('#fff59a', { emissive: '#ffe55a', emissiveIntensity: 1 }), [0, 0.13, 0.28], [0.07, 0.05, 0.07], 0.02); linterna.rotation.x = Math.PI / 2; cabeza.add(linterna);
+  const linterna = pieza(G.cil, M('#fff59a', { emissive: '#ffe55a', emissiveIntensity: 1 }), [0, 0.13, 0.28], [0.07, 0.05, 0.07], 0.02); linterna.rotation.x = Math.PI / 2; cabeza.add(linterna); const hl = halo('#fff59a', 0.45); hl.position.set(0, 0.13, 0.33); cabeza.add(hl);
   const ojos = [-1, 1].map(s => { const o = pieza(G.esfera, M('#23243a'), [s * 0.09, -0.02, 0.24], [0.04, 0.055, 0.03], 0); cabeza.add(o); return o; });
   const sonrisa = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 16, Math.PI), M('#23243a')); sonrisa.position.set(0, -0.1, 0.25); sonrisa.rotation.z = Math.PI; cabeza.add(sonrisa);
   const boca = new THREE.Mesh(G.esferaB, M('#7a2a3a')); boca.scale.set(0.035, 0.045, 0.02); boca.position.set(0, -0.12, 0.25); cabeza.add(boca);
   let caraT = 0, caraTipo = '', parpadeo = 3;
-  const piernas = [-1, 1].map(s => { const p = pieza(G.capsula, M('#2f3a5c'), [s * 0.11, 0.14, 0], [0.08, 0.07, 0.08], 0.03); yo.add(p); return p; });
-  const brazos = [-1, 1].map(s => { const b = pieza(G.capsula, mChaqueta, [s * 0.3, 0.6, 0], [0.07, 0.12, 0.07], 0.03); cuerpo.add(b); return b; });
+  /* Piernas y brazos con articulación: el grupo gira en la cadera o el hombro */
+  const piernas = [-1, 1].map(s => { const cad = new THREE.Group(); cad.position.set(s * 0.11, 0.34, 0); yo.add(cad);
+    cad.add(pieza(G.capsula, M('#2f3a5c'), [0, -0.14, 0], [0.08, 0.07, 0.08], 0.03));
+    cad.add(pieza(G.caja, M('#5a3a22'), [0, -0.3, 0.04], [0.14, 0.08, 0.2], 0.03)); return cad; });
+  const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.3, 0.72, 0); cuerpo.add(hom);
+    hom.add(pieza(G.capsula, mChaqueta, [0, -0.13, 0], [0.07, 0.1, 0.07], 0.03));
+    hom.add(pieza(G.esfera, M('#ffd2a8'), [0, -0.3, 0], [0.065, 0.065, 0.065], 0.02)); return hom; });
+  [-1, 1].forEach(s => cuerpo.add(pieza(G.caja, M('#2c6a42'), [s * 0.12, 0.55, 0.22], [0.05, 0.4, 0.03], 0)));   /* tirantes de la mochila */
   /* Sombra redonda debajo del escalador (proyectada sobre la plataforma más cercana) */
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2; scene.add(sombra);
@@ -203,14 +273,14 @@ export function crearEscena(canvas) {
   function render(e, t) {
     const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
     /* Calidad automática: si el equipo va lento, baja la resolución */
-    fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 30 && calidad > 0.75) { calidad = Math.max(0.75, calidad - 0.25); renderer.setPixelRatio(calidad); } }
+    fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 30 && calidad > 0.75) { calidad = Math.max(0.75, calidad - 0.25); renderer.setPixelRatio(calidad); redimensionar(); } }
     const s = e.yo, cayendo = !s.enSuelo && s.vy < -9;
     /* Cámara: un poco de lado y desde arriba; se aleja al caer rápido y en pantallas angostas */
     const dBase = e.portada ? Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * 0.85
       : Math.max(14, 6.8 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * ZOOM[zoom];
     cam.d += ((dBase + (cayendo ? 3 : 0)) - cam.d) * Math.min(1, dt * 3);
-    cam.x += (s.x * (camera.aspect < 1 ? 1 : 0.85) - cam.x) * Math.min(1, dt * 4);
-    cam.y += ((s.y + (e.portada ? 1.2 : 1.8 + zoom * 0.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
+    cam.x += ((e.portada ? 0 : s.x * (camera.aspect < 1 ? 1 : 0.85)) - cam.x) * Math.min(1, dt * 4);
+    cam.y += ((s.y + (e.portada ? (camera.aspect < 0.75 ? 5.6 : 3.4) : 1.8 + zoom * 0.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
     sacudida = Math.max(0, sacudida - dt * 2.5);
     const sh = sacudida * sacudida * 0.6;
     camera.position.set(cam.x + 0.9 + (e.portada ? Math.sin(t / 2500) * 2 : 0) + (Math.random() - 0.5) * sh, cam.y + (e.portada ? 1.6 : 1.2) + (Math.random() - 0.5) * sh, cam.d);
@@ -223,6 +293,10 @@ export function crearEscena(canvas) {
     uCielo.arriba.value.lerp(cArr, Math.min(1, dt * 1.5)); uCielo.abajo.value.lerp(cAba, Math.min(1, dt * 1.5));
     estrellas.material.opacity += ((et >= 5 ? (et - 4) * 0.3 : 0) - estrellas.material.opacity) * Math.min(1, dt);
     fondo.position.y = cam.y * 0.8; fondo.children.forEach(i => { i.position.y += Math.sin(t / 1500 + i.userData.f) * 0.004; });
+    halos.forEach(h => { if (h.parent && h.parent.visible !== false) h.scale.setScalar(h.userData.tam * (1 + Math.sin(t / 260 + h.userData.f) * 0.15 * h.userData.latido)); });
+    islasEtapa.children.forEach(i => { i.visible = Math.abs(i.position.y - cam.y) < 30; i.position.y = i.userData.y + Math.sin(t / 1800 + i.userData.f) * 0.3; });
+    anim.forEach(a => { if (a.tipo === 'gira') a.o.rotation.z += dt * a.v; else if (a.tipo === 'humo') { const k = (t / 2500 + a.f) % 1; a.o.position.y = a.base + k * 1.8; a.o.scale.setScalar(0.25 + k * 0.4); }
+      else if (a.tipo === 'parpadea') a.o.visible = Math.sin(t / 300) > 0; else if (a.tipo === 'llama') a.o.scale.y = 0.6 + Math.sin(t / 50) * 0.15; });
     nubes.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > cam.x + 30) n.position.x -= 60; if (n.position.y < cam.y - 25) n.position.y += 50; if (n.position.y > cam.y + 25) n.position.y -= 50; });
 
     /* Plataformas */
@@ -241,11 +315,22 @@ export function crearEscena(canvas) {
     yo.position.set(s.x, s.y, 0.15);
     yo.rotation.y += ((s.dir > 0 ? 0.5 : -0.5) + (e.portada ? 0.3 : 0) - yo.rotation.y) * Math.min(1, dt * 12);
     const corre = s.enSuelo && Math.abs(s.vx) > 0.5, fase = Math.sin(t / 65);
-    piernas[0].position.y = 0.14 + (corre ? Math.max(0, fase) * 0.12 : 0); piernas[1].position.y = 0.14 + (corre ? Math.max(0, -fase) * 0.12 : 0);
+    /* Piernas: zancada al correr, recogidas en el aire, firmes y respirando en reposo */
+    piernas.forEach((pi, k) => { const lado = k ? -1 : 1;
+      const obj = s.enSuelo ? (corre ? fase * 0.9 * lado : 0) : (s.vy > 0 ? (k ? -0.9 : 0.4) : (k ? -0.3 : 0.25));
+      pi.rotation.x += (obj - pi.rotation.x) * Math.min(1, dt * 18); });
     const estira = s.enSuelo ? 0 : Math.max(-0.2, Math.min(0.25, s.vy * 0.025)), ap = s.aplastaT > 0 ? s.aplastaT : 0;
     cuerpo.scale.set(1 + ap * 0.35 - estira * 0.4, 1 - ap * 0.35 + estira, 1 + ap * 0.35 - estira * 0.4);
     cuerpo.rotation.z = -s.vx * (s.enSuelo ? 0.025 : 0.05);
-    brazos.forEach((b, k) => { b.rotation.z = s.enSuelo ? (corre ? Math.sin(t / 65 + k * Math.PI) * 0.6 : 0.15 * (k ? -1 : 1)) : (k ? -2.4 : 2.4); });
+    /* Brazos: balanceo al correr, arriba en el aire, saludo cuando está feliz */
+    const festeja = caraT > 0 && caraTipo === 'feliz';
+    brazos.forEach((b, k) => { const lado = k ? -1 : 1; let rx, rz;
+      if (festeja && k === 1) { rx = 0; rz = 2.6 + Math.sin(t / 90) * 0.4; }
+      else if (!s.enSuelo) { rx = -0.3; rz = lado * -2.5; }
+      else if (corre) { rx = -fase * 0.9 * lado; rz = lado * -0.15; }
+      else { rx = Math.sin(t / 700) * 0.05; rz = lado * -0.12; }
+      b.rotation.x += (rx - b.rotation.x) * Math.min(1, dt * 16); b.rotation.z += (-rz - b.rotation.z) * Math.min(1, dt * 16); });
+    if (s.enSuelo && !corre) cuerpo.position.y = Math.sin(t / 500) * 0.012; else cuerpo.position.y = 0;
     cabeza.rotation.z = Math.sin(t / 400) * 0.05;
     parpadeo -= dt; const cerrado = parpadeo < 0.12; if (parpadeo < 0) parpadeo = 2 + Math.random() * 3;
     caraT = Math.max(0, caraT - dt); const feliz = caraT > 0 && caraTipo === 'feliz', triste = caraT > 0 && caraTipo === 'triste', asombro = !s.enSuelo && s.vy < -12;
@@ -267,9 +352,9 @@ export function crearEscena(canvas) {
 
     /* Orbes */
     (e.orbes || []).forEach(o => { let m = orbes.get(o);
-      if (!m) { m = new THREE.Group(); m.add(pieza(G.octa, matOrbe, [0, 0, 0], [0.2, 0.3, 0.2], 0.04)); const h = new THREE.Mesh(G.esferaB, matHalo); h.scale.setScalar(0.42); m.add(h); scene.add(m); orbes.set(o, m); }
+      if (!m) { m = new THREE.Group(); m.add(pieza(G.octa, matOrbe, [0, 0, 0], [0.2, 0.3, 0.2], 0.04)); const h = halo('#ffd84a', 1.2, 1); m.add(h); scene.add(m); orbes.set(o, m); }
       m.visible = !o.tomado && Math.abs(o.y - cam.y) < 22; if (!m.visible) return;
-      m.position.set(o.x, o.y + Math.sin(t / 300 + o.x) * 0.12, 0.1); m.children[0].rotation.y = t / 300; m.children[1].scale.setScalar(0.38 + Math.sin(t / 200) * 0.05); });
+      m.position.set(o.x, o.y + Math.sin(t / 300 + o.x) * 0.12, 0.1); m.children[0].rotation.y = t / 300; });
 
     /* Líneas de velocidad */
     lineas.children.forEach(l => { l.material.opacity += ((cayendo ? 0.55 : 0) - l.material.opacity) * Math.min(1, dt * 8);
