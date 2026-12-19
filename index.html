@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cumbre del Crecimiento</title>
+<link rel="stylesheet" href="base/base.css">
+<link rel="stylesheet" href="juego/juego.css">
+</head>
+<body class="ev-page cc-body en-portada">
+<canvas id="ccEscena" aria-label="Torre del crecimiento"></canvas>
+
+<!-- Portada: logo, menú de inicio de la base y cómo jugar -->
+<section class="cc-portada" id="portada">
+  <h1 class="cc-logo"><span>CUMBRE</span><small>DEL</small><span>CRECIMIENTO</span></h1>
+  <p class="cc-lema">Responde · Gana energía · Escala la torre</p>
+  <div id="inicio"></div>
+  <div class="cc-portada-row"><button class="ev-btn azul" id="ccComo" type="button">CÓMO JUGAR</button></div>
+  <p class="cc-pie">8 ETAPAS · ⚡ ENERGÍA · 1 INTENTO</p>
+</section>
+<div class="ev-overlay" id="ccComoCapa" hidden role="dialog" aria-modal="true">
+  <div class="ev-card cc-como">
+    <h2>CÓMO JUGAR</h2>
+    <ol>
+      <li><b>Cada salto gasta 1 ⚡ de energía.</b> Para recargar, pulsa <b>RESPONDER</b>: si aciertas ganas mucha energía; si fallas, solo un poco.</li>
+      <li><b>Escala la torre</b> saltando de plataforma en plataforma. La torre crece por etapas de la economía: de la agricultura a la innovación.</li>
+      <li><b>Si caes, pierdes altura.</b> Los pisos anchos con bandera son tu red de seguridad: nunca caes por debajo del último que pisaste.</li>
+      <li><b>Más arriba</b> hay plataformas que se mueven y otras frágiles que se derrumban como una recesión. Recoge los ⚡ que flotan.</li>
+      <li><b>Gana quien acierta más;</b> en empate, quien sube más alto y luego quien cae menos.</li>
+    </ol>
+    <p class="cc-teclas"><b>Computador:</b> ← → o A D para moverte · Espacio, ↑ o W para saltar · Enter para responder.<br>
+      <b>Celular:</b> botones ◀ ▶ para moverte, ⤒ para saltar y ⚡ RESPONDER.</p>
+    <div class="ev-row"><button class="ev-btn azul" id="ccComoCerrar" type="button">ENTENDIDO</button></div>
+  </div>
+</div>
+
+<!-- Juego -->
+<main id="juego" hidden>
+  <div class="cc-caja cc-izq"><span>Altura: <b id="ccAltura">0 m</b></span><small>Preguntas <b id="ccPreg">0 / 0</b> · <span id="ccEtapa">Etapa 1</span></small></div>
+  <div class="cc-caja cc-der"><span class="cc-energia">⚡ <b id="ccEnergia">0</b></span>
+    <button class="cc-ico" id="ccMudo" type="button" aria-label="Sonido">🔊</button><button class="cc-ico" id="ccPausa" type="button" aria-label="Pausa">⏸</button></div>
+  <div class="cc-medidor" id="ccMedidor" aria-hidden="true"><i id="ccMedidorYo"></i><em>🏁</em></div>
+  <div class="cc-cartel" id="ccCartel" aria-live="polite"><b></b><small></small></div>
+  <div class="cc-aviso" id="ccAviso" aria-live="polite"></div>
+  <button class="cc-responder" id="ccResponder" type="button">⚡ RESPONDER <small>Enter</small></button>
+  <div class="cc-tactil" id="ccTactil">
+    <button type="button" data-k="izq" aria-label="Izquierda">◀</button>
+    <button type="button" data-k="der" aria-label="Derecha">▶</button>
+    <button type="button" data-k="saltar" class="cc-saltar" aria-label="Saltar">⤒</button>
+  </div>
+  <div class="ev-overlay" id="ccCapa" hidden><div class="ev-card cc-card" id="ccCard"></div></div>
+</main>
+<div id="final"></div>
+<script type="module" src="juego/juego.js"></script>
+</body>
+</html>
