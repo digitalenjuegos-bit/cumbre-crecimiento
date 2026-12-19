@@ -53,7 +53,8 @@ function cuadroPortada(t) {
   if (!portada || !E3) return;
   /* El escalador de la portada salta solo entre el piso y la primera plataforma */
   const fase = (t / 1100) % 2, h = Math.max(0, Math.sin(Math.min(1, fase) * Math.PI)) * 1.6;
-  yo.y = h; yo.x = (innerWidth / innerHeight < 0.75 ? 0 : 6.2) + Math.sin(t / 1800) * 0.5; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
+  yo.y = h; const asp = innerWidth / innerHeight, anchoMedio = Math.max(12, 6.2 / (0.4142 * asp)) * 0.85 * 0.4142 * asp;   /* medio ancho visible de la portada */
+  yo.x = (asp < 0.75 ? 0 : anchoMedio * 0.72) + Math.sin(t / 1800) * 0.4; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
   E3.render({ portada: true, yo, plats, orbes, etapa: 0, racha: 2, sueloBajo: 0 }, t);
   requestAnimationFrame(cuadroPortada);
 }
