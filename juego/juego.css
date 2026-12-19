@@ -151,3 +151,7 @@ body.tactil .cc-responder small { display: none; }
 .cc-pj-barras { width: 100%; margin-top: 4px; display: grid; gap: 3px; }
 .cc-barra { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; font-size: 11px; text-align: left; }
 .cc-barra i { height: 7px; border-radius: 9px; background: linear-gradient(90deg, #ffb000 calc(var(--v) * 100%), #e6e8f0 0); }
+
+/* Pantalla final: colores de Cumbre (cielo, chaqueta naranja) */
+#final.evf { --evf-fondo: radial-gradient(ellipse at 50% 0%, #bdf0ff, transparent 60%), linear-gradient(180deg, #3fb6ec 0%, #2b6fd0 60%, #263c9a 100%);
+  --evf-nota1: #ffb347; --evf-nota2: #ff7a1a; --evf-nota3: #a8430a; --evf-d1: #ff7a1a; --evf-d2: #4a55c8; --evf-d3: #1f8a4c; --evf-d4: #c0392b; }

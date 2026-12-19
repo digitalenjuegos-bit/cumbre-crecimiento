@@ -459,10 +459,10 @@ async function finalizar() {
   const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   const sg = Math.round(st.tiempoMs / 1000);
-  sesion.mostrarResumen($('final'), res, { extras: [['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
+  const tSg = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
+  sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
+    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
-  const big = $('final').querySelector('.ev-big');
-  if (big) big.insertAdjacentElement('afterend', el('p', 'cc-res', 'Altura máxima: ' + Math.round(st.alturaMax) + ' m' + (st.cumbre ? ' (¡cumbre!)' : '') + ' · Caídas: ' + st.caidas + ' · Etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre));
 }
 
 /* Recompensas: los metros de esta escalada se suman al perfil (una sola vez) y desbloquean accesorios */
