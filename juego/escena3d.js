@@ -200,28 +200,32 @@ export function crearEscena(canvas) {
   }
   const et_suelo = e => ['#7bc74d', '#a8c860', '#8a9a7a', '#9ad06a', '#7bc7a0', '#6a8ac8', '#8a7ac8', '#5fc77a'][e] || '#7bc74d';
 
-  /* ── Escalador: personaje propio con contorno ── */
-  const yo = new THREE.Group(), cuerpo = new THREE.Group(); yo.add(cuerpo); scene.add(yo);
+  /* ── Escalador «Chispa»: bolita redonda propia, con ojos grandes, gorra con linterna, bracitos y zapatos ── */
+  const yo = new THREE.Group(), cuerpo = new THREE.Group(); yo.add(cuerpo); scene.add(yo); yo.scale.setScalar(1.3);
   const mChaqueta = new THREE.MeshToonMaterial({ color: '#ff8a3d', gradientMap: rampa }), mCasco = new THREE.MeshToonMaterial({ color: '#2f7de1', gradientMap: rampa });
-  cuerpo.add(pieza(G.capsula, mChaqueta, [0, 0.52, 0], [0.28, 0.18, 0.25], 0.05));
-  cuerpo.add(pieza(G.caja, M('#3b8a55'), [0, 0.55, -0.27], [0.36, 0.42, 0.16], 0.04));
-  cuerpo.add(pieza(G.caja, M('#ff4d5a'), [0, 0.8, 0.02], [0.52, 0.09, 0.5], 0.03));
-  const cabeza = new THREE.Group(); cabeza.position.y = 1.08; cuerpo.add(cabeza);
-  cabeza.add(pieza(G.esfera, M('#ffd2a8'), [0, 0, 0], [0.27, 0.27, 0.27], 0.04));
-  cabeza.add(pieza(G.esfera, mCasco, [0, 0.09, 0], [0.3, 0.19, 0.3], 0.04));
-  const linterna = pieza(G.cil, M('#fff59a', { emissive: '#ffe55a', emissiveIntensity: 1 }), [0, 0.13, 0.28], [0.07, 0.05, 0.07], 0.02); linterna.rotation.x = Math.PI / 2; cabeza.add(linterna); const hl = halo('#fff59a', 0.45); hl.position.set(0, 0.13, 0.33); cabeza.add(hl);
-  const ojos = [-1, 1].map(s => { const o = pieza(G.esfera, M('#23243a'), [s * 0.09, -0.02, 0.24], [0.04, 0.055, 0.03], 0); cabeza.add(o); return o; });
-  const sonrisa = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 16, Math.PI), M('#23243a')); sonrisa.position.set(0, -0.1, 0.25); sonrisa.rotation.z = Math.PI; cabeza.add(sonrisa);
-  const boca = new THREE.Mesh(G.esferaB, M('#7a2a3a')); boca.scale.set(0.035, 0.045, 0.02); boca.position.set(0, -0.12, 0.25); cabeza.add(boca);
+  const R = 0.42, cabeza = new THREE.Group(); cabeza.position.y = 0.55; cuerpo.add(cabeza);
+  cabeza.add(pieza(G.esfera, mChaqueta, [0, 0, 0], [R, R * 0.96, R], 0.05));                 /* cuerpo redondo */
+  cabeza.add(pieza(G.esfera, M('#fff1d6'), [0, -0.2, 0.15], [0.26, 0.19, 0.26], 0));          /* barriga clara */
+  cabeza.add(pieza(G.esfera, mCasco, [0, 0.3, -0.06], [0.37, 0.19, 0.37], 0.04));               /* gorra */
+  cabeza.add(pieza(G.caja, mCasco, [0, 0.3, 0.27], [0.34, 0.045, 0.2], 0.03));                  /* visera */
+  const linterna = pieza(G.cil, M('#fff59a', { emissive: '#ffe55a', emissiveIntensity: 1 }), [0, 0.42, 0.2], [0.06, 0.05, 0.06], 0.02); linterna.rotation.x = Math.PI / 2.4; cabeza.add(linterna);
+  const hl = halo('#fff59a', 0.5); hl.position.set(0, 0.43, 0.27); cabeza.add(hl);
+  /* Ojos grandes: blanco, pupila y brillo; el grupo se aplasta para parpadear */
+  const ojos = [-1, 1].map(s => { const o = new THREE.Group(); o.position.set(s * 0.15, 0.08, 0.34); cabeza.add(o);
+    o.add(pieza(G.esfera, M('#ffffff'), [0, 0, 0], [0.15, 0.18, 0.1], 0.03));
+    o.add(pieza(G.esfera, M('#23243a'), [s * -0.015, -0.015, 0.075], [0.07, 0.09, 0.035], 0));
+    o.add(pieza(G.esferaB, M('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), [0.025, 0.04, 0.105], [0.025, 0.025, 0.012], 0)); return o; });
+  [-1, 1].forEach(s => cabeza.add(pieza(G.esferaB, M('#ff8aa8'), [s * 0.26, -0.07, 0.31], [0.055, 0.035, 0.02], 0)));   /* mejillas */
+  const sonrisa = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 18, Math.PI), M('#23243a')); sonrisa.position.set(0, -0.11, 0.41); sonrisa.rotation.z = Math.PI; cabeza.add(sonrisa);
+  const boca = new THREE.Mesh(G.esferaB, M('#7a2a3a')); boca.scale.set(0.045, 0.05, 0.02); boca.position.set(0, -0.12, 0.41); cabeza.add(boca);
   let caraT = 0, caraTipo = '', parpadeo = 3;
-  /* Piernas y brazos con articulación: el grupo gira en la cadera o el hombro */
-  const piernas = [-1, 1].map(s => { const cad = new THREE.Group(); cad.position.set(s * 0.11, 0.34, 0); yo.add(cad);
-    cad.add(pieza(G.capsula, M('#2f3a5c'), [0, -0.14, 0], [0.08, 0.07, 0.08], 0.03));
-    cad.add(pieza(G.caja, M('#5a3a22'), [0, -0.3, 0.04], [0.14, 0.08, 0.2], 0.03)); return cad; });
-  const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.3, 0.72, 0); cuerpo.add(hom);
-    hom.add(pieza(G.capsula, mChaqueta, [0, -0.13, 0], [0.07, 0.1, 0.07], 0.03));
-    hom.add(pieza(G.esfera, M('#ffd2a8'), [0, -0.3, 0], [0.065, 0.065, 0.065], 0.02)); return hom; });
-  [-1, 1].forEach(s => cuerpo.add(pieza(G.caja, M('#2c6a42'), [s * 0.12, 0.55, 0.22], [0.05, 0.4, 0.03], 0)));   /* tirantes de la mochila */
+  /* Piernas cortitas con zapatos y bracitos con guantes; giran en la cadera y el hombro */
+  const piernas = [-1, 1].map(s => { const cad = new THREE.Group(); cad.position.set(s * 0.15, 0.2, 0); yo.add(cad);
+    cad.add(pieza(G.capsula, M('#2f3a5c'), [0, -0.05, 0], [0.055, 0.04, 0.055], 0.03));
+    cad.add(pieza(G.esfera, M('#ff4d5a'), [0, -0.15, 0.05], [0.11, 0.07, 0.15], 0.03)); return cad; });
+  const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.38, 0.55, 0); cuerpo.add(hom);
+    hom.add(pieza(G.capsula, mChaqueta, [0, -0.09, 0], [0.05, 0.05, 0.05], 0.03));
+    hom.add(pieza(G.esfera, M('#ffffff'), [0, -0.19, 0], [0.065, 0.065, 0.065], 0.025)); return hom; });
   /* Sombra redonda debajo del escalador (proyectada sobre la plataforma más cercana) */
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2; scene.add(sombra);
@@ -313,7 +317,7 @@ export function crearEscena(canvas) {
 
     /* Escalador: estirar y aplastar, carrera, brazos, mirada */
     yo.position.set(s.x, s.y, 0.15);
-    yo.rotation.y += ((s.dir > 0 ? 0.5 : -0.5) + (e.portada ? 0.3 : 0) - yo.rotation.y) * Math.min(1, dt * 12);
+    yo.rotation.y += ((s.dir > 0 ? 0.3 : -0.3) + (e.portada ? 0.2 : 0) - yo.rotation.y) * Math.min(1, dt * 12);
     const corre = s.enSuelo && Math.abs(s.vx) > 0.5, fase = Math.sin(t / 65);
     /* Piernas: zancada al correr, recogidas en el aire, firmes y respirando en reposo */
     piernas.forEach((pi, k) => { const lado = k ? -1 : 1;
@@ -334,7 +338,7 @@ export function crearEscena(canvas) {
     cabeza.rotation.z = Math.sin(t / 400) * 0.05;
     parpadeo -= dt; const cerrado = parpadeo < 0.12; if (parpadeo < 0) parpadeo = 2 + Math.random() * 3;
     caraT = Math.max(0, caraT - dt); const feliz = caraT > 0 && caraTipo === 'feliz', triste = caraT > 0 && caraTipo === 'triste', asombro = !s.enSuelo && s.vy < -12;
-    ojos.forEach(o => { o.scale.y = cerrado || feliz ? 0.012 : 0.055; });
+    ojos.forEach(o => { o.scale.y = cerrado || feliz ? 0.18 : 1; });
     sonrisa.visible = feliz || (!triste && !asombro); sonrisa.scale.setScalar(feliz ? 1.4 : 0.8); sonrisa.rotation.z = Math.PI;
     boca.visible = triste || asombro; boca.scale.y = asombro ? 0.06 : 0.03;
     marca.visible = !e.portada && e.mejor > 2 && e.mejor - s.y > 1.5; marca.position.set(cam.x, e.mejor, 0);
