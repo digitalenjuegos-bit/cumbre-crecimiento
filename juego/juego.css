@@ -120,3 +120,7 @@ body.tactil .cc-responder small { display: none; }
 .cc-premio.sel { border-color: #2fb565; background: #e8fff0; }
 .cc-premio.bloq { opacity: .55; cursor: default; }
 .cc-premios-nota { margin: 8px 0 0; font-size: 13px; opacity: .8; }
+
+.cc-paraca { margin-left: 10px; }
+.cc-paraca b { color: #2f7de1; font-size: 19px; }
+.cc-paraca.vacia { opacity: .45; }

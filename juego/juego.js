@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* ══════════ Física (unidades = metros) ══════════ */
-const BORDE_ATERRIZA = 0.28, CORNISA = 0.4;
+const BORDE_ATERRIZA = 0.28, CORNISA = 0.4, PARACA_V = 2.4;
 const GRAV = 24, SALTO = 13.4, DOBLE = 10.2, RESORTE = 19, VMAX = 6.4, BORDE = 9, PASO = 1 / 60;
 const ENERGIA = { generosa: 18, normal: 14, justa: 10 };
 
@@ -98,7 +98,7 @@ const E_OK = ENERGIA[sesion.ajustes.energia] || ENERGIA.generosa, E_MAL = Math.m
 generar(Math.max(30, Math.min(260, Math.round(N * E_OK * 0.9 / 10) * 10)));
 if (E3) E3.construir(plats, etapaDe);
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
-let st = Object.assign({ fase: 'escalar', x: 0, y: 0, energia: 8, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0 }, sesion.estadoGuardado || {});
+let st = Object.assign({ fase: 'escalar', x: 0, y: 0, energia: 8, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0, paracaidas: 2 }, sesion.estadoGuardado || {});
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
 let terminado = false;
@@ -112,6 +112,7 @@ function hud() {
   $('ccAltura').textContent = Math.round(yo.y) + ' m';
   const sg = Math.floor(st.tiempoMs / 1000); $('ccTiempo').textContent = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   $('ccPreg').textContent = respondidas.size + ' / ' + N;
+  $('ccParaca').textContent = st.paracaidas; $('ccParaca').parentElement.classList.toggle('vacia', st.paracaidas === 0);
   $('ccEtapa').textContent = 'Etapa ' + (etapaDe(Math.max(1, yo.plat)) + 1) + ' · ' + ETAPAS[etapaDe(Math.max(1, yo.plat))].nombre;
   $('ccMedidorYo').style.bottom = Math.min(100, 100 * yo.y / plats[plats.length - 1].y) + '%';
   const quedan = respondidas.size < N; $('ccResponder').hidden = !quedan;
@@ -239,7 +240,7 @@ function paso(dt) {
   });
   const dir = (teclas.has('der') ? 1 : 0) - (teclas.has('izq') ? 1 : 0);
   if (dir) yo.dir = dir;
-  const acel = yo.enSuelo ? (dir && dir * yo.vx < 0 ? 70 : 42) : 26;
+  const acel = yo.enSuelo ? (dir && dir * yo.vx < 0 ? 70 : 42) : yo.paraca ? 34 : 26;
   yo.vx += Math.max(-acel * dt, Math.min(acel * dt, dir * VMAX - yo.vx));
   sueloT = yo.enSuelo ? sueloT + dt : 0;
   if (preguntaPendiente && sueloT >= 0.2) { abrirPregunta(); if (abierta()) return; }
@@ -251,7 +252,7 @@ function paso(dt) {
     yo.buffer = 0;
     const gratis = tiene('alas') || tiene('super');
     if (st.energia > 0 || gratis) {
-      if (!gratis) st.energia--; yo.enSuelo = false; yo.coyote = 0;
+      if (!gratis) st.energia--; yo.enSuelo = false; yo.coyote = 0; yo.paraca = false;
       if (doble && tiene('alas')) { yo.vy = Math.max(yo.vy, 4.5); yo.aleteo = 0.35; yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2, '#ffffff'); }
       else if (doble) { yo.vy = DOBLE * (tiene('super') ? 1.25 : 1); yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
       else { yo.vy = SALTO * (tiene('super') ? 1.3 : 1); yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6);
@@ -270,7 +271,9 @@ function paso(dt) {
     else yo.y = topeDe(yo.plat);
   }
   if (!yo.enSuelo) {
-    const yAntes = yo.y, vyAntes = yo.vy; yo.vy = Math.max(tiene('alas') ? -6 : -20, yo.vy - GRAV * (tiene('alas') ? 0.6 : 1) * dt); yo.y += yo.vy * dt;
+    paracaidas();
+    const yAntes = yo.y, vyAntes = yo.vy;
+    yo.vy = yo.paraca ? Math.max(-PARACA_V, yo.vy - GRAV * 0.5 * dt) : Math.max(tiene('alas') ? -6 : -20, yo.vy - GRAV * (tiene('alas') ? 0.6 : 1) * dt); yo.y += yo.vy * dt;
     if (yo.vy <= 0) {
       let mejor = -1, mejorY = -Infinity;
       plats.forEach((p, i) => { if (p.oculta || p.cae) return; const top = topeDe(i), cerca = Math.abs(yo.x - xDe(i)) <= p.w / 2 + BORDE_ATERRIZA;
@@ -279,7 +282,7 @@ function paso(dt) {
         else if (vyAntes > 0 && top > yo.y && top - yo.y <= CORNISA && cerca && top > mejorY) { mejor = i; mejorY = top; } });
       if (mejor >= 0) aterrizar(mejor, mejorY);
       /* Red de seguridad: si cae por debajo de la última nube con bandera, vuelve a ella */
-      else if (yo.y < plats[st.piso].y - 4) { yo.x = plats[st.piso].x; yo.vx = 0; aterrizar(st.piso, plats[st.piso].y); respiro(); }
+      else if (yo.y < plats[st.piso].y - 4) { yo.x = plats[st.piso].x; yo.vx = 0; yo.paraca = false; aterrizar(st.piso, plats[st.piso].y); respiro(); }
     }
   }
   if (yo.aplastaT > 0) yo.aplastaT = Math.max(0, yo.aplastaT - dt * 3);
@@ -348,7 +351,8 @@ function tutorial(i) {
   st.tuto = i + 1; avisar(pistas[i], 5000);
 }
 function aterrizar(i, top) {
-  const p = plats[i], cayo = yo.despegue - top, golpe = Math.min(1, -yo.vy / 24);
+  const p = plats[i], cayo = yo.despegue - top, golpe = Math.min(1, -yo.vy / 24), salvado = yo.paraca;
+  if (salvado) { yo.paraca = false; if (E3) E3.texto(yo.x, yo.y + 0.4, '🪂 ¡A salvo!'); }
   yo.y = top; yo.enSuelo = true; yo.plat = i; yo.aplastaT = 0.35 + golpe * 0.4; yo.dobleUsado = false; sonar.aterrizar();
   if (E3) { E3.polvo(yo.x, yo.y, 0.5 + golpe); if (golpe > 0.75) E3.sacudir(golpe * 0.8); }
   yo.vy = 0;
@@ -356,7 +360,7 @@ function aterrizar(i, top) {
     yo.vy = RESORTE; yo.enSuelo = false; yo.despegue = yo.y; p.rebote = 1; sonar.resorte();
     if (E3) { E3.anillo(yo.x, yo.y, '#4fd1a5'); E3.chispear(yo.x, yo.y + 0.2, '#4fd1a5', 12); E3.texto(yo.x, yo.y, '¡BOING!'); }
   }
-  if (cayo > 3.6) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
+  if (cayo > 3.6 && !salvado) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
   if (p.tipo === 'fragil' && !(p.temblorT > 0) && !tiene('escudo')) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
   if ((p.tipo === 'piso' || p.control) && i > st.piso) {
     st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); } sonar.bandera();
@@ -375,12 +379,26 @@ function aterrizar(i, top) {
   guardar(); hud();
 }
 
+/* Paracaídas: 2 por partida. Se abre solo cuando la caída no tiene una plataforma cerca debajo;
+   frena la caída y deja guiar al escalador hasta una plataforma */
+function paracaidas() {
+  if (yo.paraca || st.paracaidas <= 0 || tiene('alas') || yo.vy > -2) return;
+  /* Mientras le quede el doble salto, primero puede salvarse solo */
+  if (!yo.dobleUsado && st.energia > 0 && yo.y > yo.despegue - 1.5) return;
+  const m = marcaAterrizaje();
+  if (m && m.y != null && m.y >= yo.despegue - 3.6) return;     /* va a caer en una plataforma cercana: no hace falta */
+  yo.paraca = true; st.paracaidas--; yo.vy = Math.max(yo.vy, -PARACA_V);
+  sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 1.5, '#ffffff');
+  avisar(st.paracaidas ? '🪂 ¡Paracaídas! Guíalo con ◀ ▶ hacia una plataforma. Te queda 1.' : '🪂 ¡Paracaídas! Guíalo con ◀ ▶ hacia una plataforma. Era el último.', 3000);
+  hud(); guardar();
+}
+
 /* Dónde aterrizará el escalador si sigue igual (para la marca en el aire) */
 function marcaAterrizaje() {
   if (yo.enSuelo || tiene('alas')) return null;
   let x = yo.x, y = yo.y, vy = yo.vy; const dt = 1 / 30;
-  for (let k = 0; k < 75; k++) {
-    const yA = y, vA = vy; vy = Math.max(-20, vy - GRAV * dt); y += vy * dt; x += yo.vx * dt;
+  for (let k = 0; k < (yo.paraca ? 150 : 75); k++) {
+    const yA = y, vA = vy; vy = yo.paraca ? Math.max(-PARACA_V, vy - GRAV * 0.5 * dt) : Math.max(-20, vy - GRAV * dt); y += vy * dt; x += yo.vx * dt;
     if (vy <= 0) for (let i = 0; i < plats.length; i++) { const p = plats[i]; if (p.oculta || p.cae) continue; const top = topeDe(i), cerca = Math.abs(x - xDe(i)) <= p.w / 2 + BORDE_ATERRIZA;
       if (cerca && ((yA >= top - 0.02 && y <= top) || (vA > 0 && top > y && top - y <= CORNISA))) return { x, y: top, mala: p.tipo === 'fragil' }; }
   }

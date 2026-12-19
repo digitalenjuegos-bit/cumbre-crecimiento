@@ -25,3 +25,7 @@ Juego original de escalada de plataformas en 2D (estilo caricatura) para Econom�
 ## Pruebas
 
 `node qa/logica-test.mjs` y, con el servidor falso, `?db=http://localhost:8766`.
+
+## Paracaídas
+
+Cada partida trae 2 paracaídas. Se abren solos cuando el escalador cae y no hay una plataforma cerca debajo (si todavía le queda el doble salto, primero puede salvarse con él). Con el paracaídas abierto la caída es lenta (2,4 m/s) y se puede guiar con ◀ ▶ hasta una plataforma; si aterriza así, la caída no cuenta en el ranking. Si aun así baja hasta debajo del punto de control, vuelve a él y la caída sí cuenta. El contador 🪂 está junto a la energía.

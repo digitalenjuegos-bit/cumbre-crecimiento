@@ -262,6 +262,19 @@ export function crearEscena(canvas) {
   const iman = new THREE.Group(); iman.add(pieza(new THREE.TorusGeometry(0.16, 0.06, 8, 18, Math.PI), M('#e8434f'), [0, 0, 0], [1, 1, 1], 0.03)); iman.children[0].rotation.z = Math.PI;
   [-1, 1].forEach(sx => iman.add(pieza(G.caja, M('#d9dce6'), [sx * 0.16, 0.05, 0], [0.12, 0.1, 0.12], 0.02))); iman.position.set(0, 1.45, 0); iman.visible = false; yo.add(iman);
   const anilloSuper = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: '#36e07a' })); anilloSuper.rotation.x = Math.PI / 2; anilloSuper.position.y = 0.05; anilloSuper.visible = false; yo.add(anilloSuper);
+  /* Paracaídas: cúpula de gajos rojos y blancos con cuerdas */
+  const paraca = new THREE.Group(); paraca.position.y = 0.95; paraca.visible = false; yo.add(paraca);
+  const cupula = new THREE.Group(); cupula.position.y = 1.55; paraca.add(cupula);
+  for (let k = 0; k < 8; k++) {
+    const gajo = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 6, k * Math.PI / 4, Math.PI / 4, 0, Math.PI / 2.2), new THREE.MeshToonMaterial({ color: k % 2 ? '#ffffff' : '#e8434f', gradientMap: rampa, side: THREE.DoubleSide }));
+    gajo.scale.set(1.05, 0.55, 1.05); cupula.add(gajo);
+  }
+  const mCuerda = new THREE.MeshBasicMaterial({ color: '#5b4a3a' });
+  [[-0.95, 0.3], [0.95, 0.3], [-0.95, -0.3], [0.95, -0.3], [0, 0.95], [0, -0.95]].forEach(([cx, cz]) => {
+    const largo = Math.hypot(cx, 1.55, cz), c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, largo, 4), mCuerda);
+    c.position.set(cx / 2, 1.55 / 2, cz / 2); c.lookAt(cx, 1.55, cz); c.rotateX(Math.PI / 2); paraca.add(c);
+  });
+  let paracaT = 0;
   let poderAct = null;
   const poder = tipo => { poderAct = tipo; alas.forEach(a => { a.visible = tipo === 'alas'; }); burbuja.visible = tipo === 'escudo'; iman.visible = tipo === 'iman'; anilloSuper.visible = tipo === 'super'; };
   /* Caja de regalo que aparece tras una racha de 3 aciertos */
@@ -322,7 +335,7 @@ export function crearEscena(canvas) {
     const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
     /* Calidad automática: si el equipo va lento, baja la resolución */
     fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 30 && calidad > 0.75) { calidad = Math.max(0.75, calidad - 0.25); renderer.setPixelRatio(calidad); redimensionar(); } }
-    const s = e.yo, cayendo = !s.enSuelo && s.vy < -16;
+    const s = e.yo, cayendo = !s.enSuelo && s.vy < -16 && !s.paraca;
     /* Cámara: un poco de lado y desde arriba; se aleja al caer rápido y en pantallas angostas */
     const dBase = e.portada ? Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * 0.85
       : Math.max(14, 6.8 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * ZOOM[zoom];
@@ -370,6 +383,9 @@ export function crearEscena(canvas) {
 
     /* Escalador: estirar y aplastar, carrera, brazos, mirada */
     yo.position.set(s.x, s.y, 0.15);
+    if (s.paraca) { if (!paraca.visible) { paraca.visible = true; paracaT = 0; } paracaT = Math.min(1, paracaT + dt * 4);
+      const ab = 0.2 + 0.8 * (1 - Math.pow(1 - paracaT, 3)); cupula.scale.set(ab, 0.6 + 0.4 * ab, ab); paraca.rotation.z = Math.sin(t / 380) * 0.12 - (s.vx || 0) * 0.04; }
+    else if (paraca.visible) paraca.visible = false;
     yo.rotation.y += ((s.dir > 0 ? 0.3 : -0.3) + (e.portada ? 0.2 : 0) - yo.rotation.y) * Math.min(1, dt * 12);
     const corre = s.enSuelo && Math.abs(s.vx) > 0.5, fase = Math.sin(t / 65);
     /* Piernas: zancada al correr, recogidas en el aire, firmes y respirando en reposo */
