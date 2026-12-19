@@ -247,6 +247,7 @@ function paso(dt) {
   /* Salto: con margen al dejar el borde y al pulsar antes de aterrizar */
   yo.aleteo = Math.max(0, (yo.aleteo || 0) - dt);
   yo.coyote = yo.enSuelo ? 0.12 : Math.max(0, yo.coyote - dt); yo.buffer = Math.max(0, yo.buffer - dt);
+  if (yo.paraca) yo.buffer = 0;
   if (yo.buffer > 0 && (yo.coyote > 0 || (!yo.enSuelo && (!yo.dobleUsado || (tiene('alas') && !(yo.aleteo > 0))) && yo.buffer > 0.1))) {
     const doble = !(yo.coyote > 0);
     yo.buffer = 0;
@@ -353,7 +354,7 @@ function tutorial(i) {
 function aterrizar(i, top) {
   const p = plats[i], cayo = yo.despegue - top, golpe = Math.min(1, -yo.vy / 24), salvado = yo.paraca;
   if (salvado) { yo.paraca = false; if (E3) E3.texto(yo.x, yo.y + 0.4, '🪂 ¡A salvo!'); }
-  yo.y = top; yo.enSuelo = true; yo.plat = i; yo.aplastaT = 0.35 + golpe * 0.4; yo.dobleUsado = false; sonar.aterrizar();
+  yo.y = top; yo.enSuelo = true; yo.plat = i; yo.paracaUsado = false; yo.aplastaT = 0.35 + golpe * 0.4; yo.dobleUsado = false; sonar.aterrizar();
   if (E3) { E3.polvo(yo.x, yo.y, 0.5 + golpe); if (golpe > 0.75) E3.sacudir(golpe * 0.8); }
   yo.vy = 0;
   if (p.tipo === 'resorte') {   /* trampolín: lanza alto sin gastar energía */
@@ -382,12 +383,18 @@ function aterrizar(i, top) {
 /* Paracaídas: 2 por partida. Se abre solo cuando la caída no tiene una plataforma cerca debajo;
    frena la caída y deja guiar al escalador hasta una plataforma */
 function paracaidas() {
-  if (yo.paraca || st.paracaidas <= 0 || tiene('alas') || yo.vy > -2) return;
+  if (yo.paraca || yo.paracaUsado || st.paracaidas <= 0 || tiene('alas') || yo.vy > -2) return;
   /* Mientras le quede el doble salto, primero puede salvarse solo */
   if (!yo.dobleUsado && st.energia > 0 && yo.y > yo.despegue - 1.5) return;
-  const m = marcaAterrizaje();
-  if (m && m.y != null && m.y >= yo.despegue - 3.6) return;     /* va a caer en una plataforma cercana: no hace falta */
-  yo.paraca = true; st.paracaidas--; yo.vy = Math.max(yo.vy, -PARACA_V);
+  /* ¿Puede todavía aterrizar en una plataforma que no cuente como caída, moviéndose en el aire? Entonces no hace falta */
+  const v = Math.max(0, -yo.vy);
+  for (let i = 0; i < plats.length; i++) {
+    const p = plats[i]; if (p.oculta || p.cae) continue;
+    const top = topeDe(i); if (top > yo.y || top < yo.despegue - 3.6) continue;
+    const t = (-v + Math.sqrt(v * v + 2 * GRAV * (yo.y - top))) / GRAV;
+    if (Math.abs(yo.x - xDe(i)) - p.w / 2 <= VMAX * t + 0.2) return;
+  }
+  yo.paraca = true; yo.paracaUsado = true; st.paracaidas--; yo.vy = Math.max(yo.vy, -PARACA_V);
   sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 1.5, '#ffffff');
   avisar(st.paracaidas ? '🪂 ¡Paracaídas! Guíalo con ◀ ▶ hacia una plataforma. Te queda 1.' : '🪂 ¡Paracaídas! Guíalo con ◀ ▶ hacia una plataforma. Era el último.', 3000);
   hud(); guardar();
