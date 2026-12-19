@@ -246,6 +246,8 @@ export function crearEscena(canvas) {
   /* Sombra redonda debajo del escalador (proyectada sobre la plataforma más cercana) */
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2; scene.add(sombra);
+  const matMarca = new THREE.MeshBasicMaterial({ color: '#36e07a', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const aterriza = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 24), matMarca); aterriza.rotation.x = -0.25; aterriza.visible = false; scene.add(aterriza);
   /* Aura de racha: anillo de energía que gira alrededor del escalador */
   const aura = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85 }));
   aura.rotation.x = Math.PI / 2; yo.add(aura);
@@ -326,6 +328,8 @@ export function crearEscena(canvas) {
       if (!m.visible) return;
       m.position.set(p.xAhora ?? p.x, py, 0);
       m.rotation.z = p.temblor ? Math.sin(t / 22) * 0.05 : (p.cae ? p.caidaY * 0.08 : 0);
+      if (p.tipo === 'fragil') { const rojo = p.temblor || p.cae ? 0.35 + Math.abs(Math.sin(t / 70)) * 0.5 : 0;
+        if (m.userData.rojo !== rojo) { m.userData.rojo = rojo; m.traverse(o => { if (o.isMesh && o.material !== TINTA && o.material.emissive) { o.material.emissive.set('#ff2a1a'); o.material.emissiveIntensity = rojo; } }); } }
       m.position.y += Math.sin(t / 900 + i) * 0.04;   /* flotan un poquito */
       if (m.userData.bandera) m.userData.bandera.rotation.y = Math.sin(t / 250 + i) * 0.35;
       if (m.userData.muelle) m.userData.muelle.scale.y = 0.6 * (1 - (p.rebote || 0) * 0.6);
@@ -376,6 +380,8 @@ export function crearEscena(canvas) {
     /* Estela en el aire */
     if (!s.enSuelo && Math.random() < 0.7) particula(s.x, s.y + 0.4, 0.1, s.dobleUsado ? '#7fe0ff' : '#ffffff', { vida: 0.4, tam: 0.07, grav: 0, crece: -0.15 });
     /* Sombra sobre la plataforma de abajo */
+    if (e.marca && e.marca.y != null) { aterriza.visible = true; aterriza.position.set(e.marca.x, e.marca.y + 0.25, 0.9); matMarca.color.set(e.marca.mala ? '#ffb020' : '#36e07a'); const k = 1 + Math.sin(t / 90) * 0.12; aterriza.scale.set(k, k * 0.45, k); }
+    else aterriza.visible = false;
     if (e.sueloBajo != null) { sombra.visible = true; sombra.position.set(s.x, e.sueloBajo + 0.03, 0.15); const h = Math.max(0, s.y - e.sueloBajo); sombra.scale.setScalar(Math.max(0.3, 1 - h * 0.12)); sombra.material.opacity = Math.max(0.05, 0.3 - h * 0.03); } else sombra.visible = false;
 
     /* Orbes */

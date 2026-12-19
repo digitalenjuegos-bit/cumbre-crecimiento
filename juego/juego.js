@@ -273,6 +273,20 @@ function paso(dt) {
   } else quietoSinEnergia = 0;
   guardarT += dt; if (guardarT > 2) { guardarT = 0; guardar(); }
 }
+/* Tutorial: una pista corta en cada una de las primeras plataformas */
+function tutorial(i) {
+  if (st.tuto == null || i < st.tuto) return;
+  const tactil = document.body.classList.contains('tactil');
+  const pistas = [
+    tactil ? '👆 Muévete con ◀ ▶ y salta con ⤒' : '⌨️ Muévete con ← → y salta con ↑ o Espacio',
+    '✨ En el aire, salta otra vez: ¡doble salto! (gasta 1 ⚡)',
+    '⚡ Cada salto gasta 1 de energía. Recoge los ⚡ que flotan.',
+    '❓ Pulsa RESPONDER para ganar energía: acertar da mucha más.',
+    '🟢 Las banderas verdes guardan tu avance: si caes, vuelves ahí.'
+  ];
+  if (i >= pistas.length) { st.tuto = null; return; }
+  st.tuto = i + 1; avisar(pistas[i], 5000);
+}
 function aterrizar(i, top) {
   const p = plats[i], cayo = yo.despegue - top, golpe = Math.min(1, -yo.vy / 24);
   yo.y = top; yo.enSuelo = true; yo.plat = i; yo.aplastaT = 0.35 + golpe * 0.4; yo.dobleUsado = false; sonar.aterrizar();
@@ -288,6 +302,7 @@ function aterrizar(i, top) {
     st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); } sonar.bandera();
     if (i < plats.length - 1) { const g = $('ccGuardado'); g.classList.remove('show'); void g.offsetWidth; g.classList.add('show'); }
   }
+  if (i >= 1 && i <= 5) tutorial(i);
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }
   if (i === plats.length - 1 && !st.cumbre) {
@@ -297,6 +312,18 @@ function aterrizar(i, top) {
     else setTimeout(finalizar, 2600);
   }
   guardar(); hud();
+}
+
+/* Dónde aterrizará el escalador si sigue igual (para la marca en el aire) */
+function marcaAterrizaje() {
+  if (yo.enSuelo) return null;
+  let x = yo.x, y = yo.y, vy = yo.vy; const dt = 1 / 30;
+  for (let k = 0; k < 75; k++) {
+    const yA = y; vy = Math.max(-20, vy - GRAV * dt); y += vy * dt; x += yo.vx * dt;
+    if (vy <= 0) for (let i = 0; i < plats.length; i++) { const p = plats[i]; if (p.oculta || p.cae) continue; const top = topeDe(i);
+      if (yA >= top - 0.02 && y <= top && Math.abs(x - xDe(i)) <= p.w / 2 + 0.22) return { x, y: top, mala: p.tipo === 'fragil' }; }
+  }
+  return { x, y: null };
 }
 
 /* Plataforma más alta debajo del escalador (para su sombra) */
@@ -327,7 +354,7 @@ function cuadro(now) {
     while (acum >= PASO && n < 8) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
   } else acum = 0;
-  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), mejor: st.alturaMax }, now);
+  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), mejor: st.alturaMax }, now);
   musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)));
   if (corriendo) requestAnimationFrame(cuadro);
 }
@@ -336,7 +363,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ulti
 /* ══════════ Arranque ══════════ */
 hud();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
-else { avisar('Empiezas con 8 ⚡. Pulsa RESPONDER para ganar más energía.', 4000); }
+else { st.tuto = 0; tutorial(0); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__cc = { get caidas() { return caidas; }, peligros, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { get caidas() { return caidas; }, peligros, marcaAterrizaje, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
