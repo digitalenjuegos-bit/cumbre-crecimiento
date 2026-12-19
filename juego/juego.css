@@ -180,3 +180,4 @@ body.tactil .cc-responder small { display: none; }
 /* Pantalla final: colores de Cumbre (cielo, chaqueta naranja) */
 #final.evf { --evf-fondo: radial-gradient(ellipse at 50% 0%, #bdf0ff, transparent 60%), linear-gradient(180deg, #3fb6ec 0%, #2b6fd0 60%, #263c9a 100%);
   --evf-nota1: #ffb347; --evf-nota2: #ff7a1a; --evf-nota3: #a8430a; --evf-d1: #ff7a1a; --evf-d2: #4a55c8; --evf-d3: #1f8a4c; --evf-d4: #c0392b; }
+.cc-pj3d { width: 104px; height: 104px; margin: -8px 0 -6px; display: block; }

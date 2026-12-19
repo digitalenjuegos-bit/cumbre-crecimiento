@@ -9,6 +9,7 @@
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
+import { crearRetratos } from './retratos3d.js';
 import { crearEscena, ETAPAS, FORMAS } from './escena3d.js';
 import * as PF from './perfil.js';
 import { PERSONAJES, personaje, fisica } from './personajes.js';
@@ -83,11 +84,15 @@ function ponerPersonaje(id) {
   const d = personaje(id); localStorage.setItem(LS + 'pj', d.id); if (E3) E3.personaje(d);
   avatar($('ccPjAvatar'), d); $('ccPjNombre').textContent = d.nombre; $('ccPjLema').textContent = d.lema;
   document.querySelectorAll('.cc-pj').forEach(b => b.classList.toggle('sel', b.dataset.id === d.id));
+  if (R3) R3.elegir(d.id);
 }
+/* Retratos 3D animados en la galería (si el equipo no tiene 3D, quedan las caras planas) */
+let R3 = null; try { R3 = crearRetratos(PERSONAJES); } catch (e) { R3 = null; }
 const BARRAS = [['salto', 'Salto'], ['velocidad', 'Velocidad'], ['energia', 'Energía'], ['caida', 'Caída']];
 PERSONAJES.forEach(d => {
   const b = el('button', 'cc-pj'); b.type = 'button'; b.dataset.id = d.id;
-  const av = el('span', 'cc-avatar'); avatar(av, d);
+  let av; if (R3) { av = R3.lienzo(d.id); b.addEventListener('pointerenter', () => R3.encima(d.id)); b.addEventListener('pointerleave', () => R3.encima(null)); }
+  else { av = el('span', 'cc-avatar'); avatar(av, d); }
   const barras = el('div', 'cc-pj-barras');
   BARRAS.forEach(([k, txt]) => { const f = el('div', 'cc-barra'); f.append(el('span', null, txt)); const v = el('i'); v.style.setProperty('--v', d.barras[k] / 5); f.append(v); barras.append(f); });
   b.append(av, el('b', 'cc-pj-nombre', d.nombre), el('small', 'cc-pj-lema', d.lema), barras);
@@ -95,8 +100,8 @@ PERSONAJES.forEach(d => {
   $('ccPjGrid').append(b);
 });
 ponerPersonaje(localStorage.getItem(LS + 'pj'));
-$('ccPjBoton').addEventListener('click', () => { $('ccPjCapa').hidden = false; });
-$('ccPjListo').addEventListener('click', () => { $('ccPjCapa').hidden = true; });
+$('ccPjBoton').addEventListener('click', () => { $('ccPjCapa').hidden = false; if (R3) R3.iniciar(); });
+$('ccPjListo').addEventListener('click', () => { $('ccPjCapa').hidden = true; if (R3) R3.detener(); });
 $('ccComoCerrar').addEventListener('click', () => { $('ccComoCapa').hidden = true; });
 
 /* ══════════ Inicio (la base) ══════════ */
