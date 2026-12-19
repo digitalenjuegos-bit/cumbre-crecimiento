@@ -188,13 +188,14 @@ export function crearEscena(canvas) {
     /* Dos islas por etapa, a la altura de esa etapa, a ambos lados de la torre */
     islasEtapa.clear(); anim.length = 0;
     if (!etapaDe) return;
-    const rangos = {}; plats.forEach((p, i) => { const e = etapaDe(i); (rangos[e] = rangos[e] || []).push(p.y); });
+    const rangos = {}, rx = {}; plats.forEach((p, i) => { const e = etapaDe(i); (rangos[e] = rangos[e] || []).push(p.y); (rx[e] = rx[e] || []).push(p.x); });
     Object.entries(rangos).forEach(([e, ys]) => { e = +e; const y0 = Math.min(...ys), y1 = Math.max(...ys);
       [-1, 1].forEach((lado, k) => { const isla = new THREE.Group(), r = 3.2;
         const roca = B(G.cono, '#8a6a4a', [0, -r * 0.55, 0], [r, r * 1.2, r * 0.8]); roca.rotation.x = Math.PI; isla.add(roca);
         isla.add(B(G.cil, et_suelo(e), [0, -0.1, 0], [r, 0.3, r * 0.8]));
         const esc = escenaEtapa(e); esc.position.y = 0.05; isla.add(esc);
-        isla.position.set(lado * (15 + k * 3 + (e % 2) * 3), y0 + (y1 - y0) * (0.3 + k * 0.4), -18 - (e % 3) * 4); isla.rotation.y = -lado * 0.35;
+        const xs = rx[e], x0 = Math.min(...xs), x1 = Math.max(...xs);
+        isla.position.set(x0 + (x1 - x0) * (0.25 + k * 0.5), y0 + (y1 - y0) * (0.3 + k * 0.4) + lado * 7, -34 - (e % 3) * 5 - k * 4); isla.rotation.y = -0.25 + k * 0.5;
         isla.userData = { f: e * 2 + k, y: isla.position.y }; islasEtapa.add(isla); }); });
     fondo.visible = false;
   }
@@ -271,19 +272,19 @@ export function crearEscena(canvas) {
   addEventListener('resize', redimensionar); redimensionar();
 
   /* Zoom: 0 cerca, 1 normal (por defecto), 2 lejos; se recuerda en el equipo */
-  const ZOOM = [0.8, 1.05, 1.35]; let zoom = Math.min(2, Math.max(0, +(localStorage.getItem('cc_zoom') ?? 1)));
+  const ZOOM = [0.95, 1.3, 1.65]; let zoom = Math.min(2, Math.max(0, +(localStorage.getItem('cc_zoom') ?? 1)));
   let sacudida = 0, cam = { x: 0, y: 2, d: 20 }, tPrev = performance.now(), fpsT = 0, fpsN = 0;
   const cA = new THREE.Color(), cB = new THREE.Color(), cArr = new THREE.Color(), cAba = new THREE.Color();
   function render(e, t) {
     const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
     /* Calidad automática: si el equipo va lento, baja la resolución */
     fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 30 && calidad > 0.75) { calidad = Math.max(0.75, calidad - 0.25); renderer.setPixelRatio(calidad); redimensionar(); } }
-    const s = e.yo, cayendo = !s.enSuelo && s.vy < -9;
+    const s = e.yo, cayendo = !s.enSuelo && s.vy < -16;
     /* Cámara: un poco de lado y desde arriba; se aleja al caer rápido y en pantallas angostas */
     const dBase = e.portada ? Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * 0.85
       : Math.max(14, 6.8 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * ZOOM[zoom];
     cam.d += ((dBase + (cayendo ? 3 : 0)) - cam.d) * Math.min(1, dt * 3);
-    cam.x += ((e.portada ? 0 : s.x * (camera.aspect < 1 ? 1 : 0.85)) - cam.x) * Math.min(1, dt * 4);
+    cam.x += ((e.portada ? 0 : s.x + 2.2 + s.vx * 0.25) - cam.x) * Math.min(1, dt * 4);
     cam.y += ((s.y + (e.portada ? (camera.aspect < 0.75 ? 5.6 : 3.4) : 1.8 + zoom * 0.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
     sacudida = Math.max(0, sacudida - dt * 2.5);
     const sh = sacudida * sacudida * 0.6;
@@ -298,10 +299,10 @@ export function crearEscena(canvas) {
     estrellas.material.opacity += ((et >= 5 ? (et - 4) * 0.3 : 0) - estrellas.material.opacity) * Math.min(1, dt);
     fondo.position.y = cam.y * 0.8; fondo.children.forEach(i => { i.position.y += Math.sin(t / 1500 + i.userData.f) * 0.004; });
     halos.forEach(h => { if (h.parent && h.parent.visible !== false) h.scale.setScalar(h.userData.tam * (1 + Math.sin(t / 260 + h.userData.f) * 0.15 * h.userData.latido)); });
-    islasEtapa.children.forEach(i => { i.visible = Math.abs(i.position.y - cam.y) < 30; i.position.y = i.userData.y + Math.sin(t / 1800 + i.userData.f) * 0.3; });
+    islasEtapa.children.forEach(i => { i.visible = Math.abs(i.position.y - cam.y) < 45 && Math.abs(i.position.x - cam.x) < 70; i.position.y = i.userData.y + Math.sin(t / 1800 + i.userData.f) * 0.3; });
     anim.forEach(a => { if (a.tipo === 'gira') a.o.rotation.z += dt * a.v; else if (a.tipo === 'humo') { const k = (t / 2500 + a.f) % 1; a.o.position.y = a.base + k * 1.8; a.o.scale.setScalar(0.25 + k * 0.4); }
       else if (a.tipo === 'parpadea') a.o.visible = Math.sin(t / 300) > 0; else if (a.tipo === 'llama') a.o.scale.y = 0.6 + Math.sin(t / 50) * 0.15; });
-    nubes.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > cam.x + 30) n.position.x -= 60; if (n.position.y < cam.y - 25) n.position.y += 50; if (n.position.y > cam.y + 25) n.position.y -= 50; });
+    nubes.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > cam.x + 30) n.position.x -= 60; if (n.position.x < cam.x - 30) n.position.x += 60; if (n.position.y < cam.y - 25) n.position.y += 50; if (n.position.y > cam.y + 25) n.position.y -= 50; });
 
     /* Plataformas */
     (e.plats || []).forEach((p, i) => { const m = mallas[i]; if (!m) return;
@@ -323,7 +324,7 @@ export function crearEscena(canvas) {
     piernas.forEach((pi, k) => { const lado = k ? -1 : 1;
       const obj = s.enSuelo ? (corre ? fase * 0.9 * lado : 0) : (s.vy > 0 ? (k ? -0.9 : 0.4) : (k ? -0.3 : 0.25));
       pi.rotation.x += (obj - pi.rotation.x) * Math.min(1, dt * 18); });
-    const estira = s.enSuelo ? 0 : Math.max(-0.2, Math.min(0.25, s.vy * 0.025)), ap = s.aplastaT > 0 ? s.aplastaT : 0;
+    const estira = s.enSuelo ? 0 : Math.max(-0.2, Math.min(0.25, s.vy * 0.02)), ap = s.aplastaT > 0 ? s.aplastaT : 0;
     cuerpo.scale.set(1 + ap * 0.35 - estira * 0.4, 1 - ap * 0.35 + estira, 1 + ap * 0.35 - estira * 0.4);
     cuerpo.rotation.z = -s.vx * (s.enSuelo ? 0.025 : 0.05);
     /* Brazos: balanceo al correr, arriba en el aire, saludo cuando está feliz */
@@ -337,7 +338,7 @@ export function crearEscena(canvas) {
     if (s.enSuelo && !corre) cuerpo.position.y = Math.sin(t / 500) * 0.012; else cuerpo.position.y = 0;
     cabeza.rotation.z = Math.sin(t / 400) * 0.05;
     parpadeo -= dt; const cerrado = parpadeo < 0.12; if (parpadeo < 0) parpadeo = 2 + Math.random() * 3;
-    caraT = Math.max(0, caraT - dt); const feliz = caraT > 0 && caraTipo === 'feliz', triste = caraT > 0 && caraTipo === 'triste', asombro = !s.enSuelo && s.vy < -12;
+    caraT = Math.max(0, caraT - dt); const feliz = caraT > 0 && caraTipo === 'feliz', triste = caraT > 0 && caraTipo === 'triste', asombro = !s.enSuelo && s.vy < -16;
     ojos.forEach(o => { o.scale.y = cerrado || feliz ? 0.18 : 1; });
     sonrisa.visible = feliz || (!triste && !asombro); sonrisa.scale.setScalar(feliz ? 1.4 : 0.8); sonrisa.rotation.z = Math.PI;
     boca.visible = triste || asombro; boca.scale.y = asombro ? 0.06 : 0.03;
