@@ -18,7 +18,19 @@ function tono(f, dur, { tipo = 'sine', vol = 0.15, a = 0, fin = null } = {}) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
 }
+/* Música de fondo: un bucle alegre y suave, más rápido en las etapas altas */
+let musicaT = null, paso = 0, tempo = 260;
+const MEL = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587], BAJO = [131, 131, 175, 175, 147, 147, 196, 196];
+export function musica(on, etapa = 0) {
+  tempo = Math.max(170, 260 - etapa * 12);
+  if (!on) { clearTimeout(musicaT); musicaT = null; return; }
+  if (musicaT) return;
+  const tic = () => { if (!mudo) { tono(MEL[paso % 16], 0.16, { tipo: 'triangle', vol: 0.025 }); if (paso % 2 === 0) tono(BAJO[(paso / 2) % 8], 0.3, { tipo: 'sine', vol: 0.05 }); }
+    paso++; musicaT = setTimeout(tic, tempo); };
+  tic();
+}
 export const sonar = {
+  hito() { [659, 880, 1175, 1568].forEach((f, i) => tono(f, 0.12, { tipo: 'square', vol: 0.05, a: i * 0.06 })); },
   salto() { tono(330, 0.14, { tipo: 'square', vol: 0.05, fin: 660 }); },
   aterrizar() { tono(140, 0.07, { tipo: 'triangle', vol: 0.1 }); },
   sinEnergia() { tono(200, 0.12, { tipo: 'sawtooth', vol: 0.05, fin: 120 }); },
@@ -28,5 +40,8 @@ export const sonar = {
   etapa() { [523, 659, 784, 1047].forEach((f, i) => tono(f, 0.14, { tipo: 'triangle', vol: 0.12, a: i * 0.08 })); },
   acierto() { [523, 659, 784].forEach((f, i) => tono(f, 0.16, { tipo: 'triangle', vol: 0.14, a: i * 0.09 })); },
   fallo() { tono(330, 0.18, { tipo: 'triangle', vol: 0.12 }); tono(247, 0.3, { tipo: 'triangle', vol: 0.12, a: 0.15 }); },
+  doble() { tono(520, 0.12, { tipo: 'square', vol: 0.05, fin: 1040 }); tono(1040, 0.1, { tipo: 'triangle', vol: 0.06, a: 0.05 }); },
+  resorte() { tono(200, 0.35, { tipo: 'sine', vol: 0.18, fin: 900 }); },
+  bandera() { [784, 988, 1175].forEach((f, i) => tono(f, 0.12, { tipo: 'square', vol: 0.05, a: i * 0.07 })); },
   cumbre() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tono(f, 0.22, { tipo: 'triangle', vol: 0.13, a: i * 0.1 })); }
 };

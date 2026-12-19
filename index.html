@@ -6,6 +6,9 @@
 <title>Cumbre del Crecimiento</title>
 <link rel="stylesheet" href="base/base.css">
 <link rel="stylesheet" href="juego/juego.css">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body class="ev-page cc-body en-portada">
 <canvas id="ccEscena" aria-label="Torre del crecimiento"></canvas>
@@ -15,6 +18,7 @@
   <h1 class="cc-logo"><span>CUMBRE</span><small>DEL</small><span>CRECIMIENTO</span></h1>
   <p class="cc-lema">Responde · Gana energía · Escala la torre</p>
   <div id="inicio"></div>
+  <div class="cc-trajes-caja"><span>Elige tu traje</span><div class="cc-trajes" id="ccTrajes"></div></div>
   <div class="cc-portada-row"><button class="ev-btn azul" id="ccComo" type="button">CÓMO JUGAR</button></div>
   <p class="cc-pie">8 ETAPAS · ⚡ ENERGÍA · 1 INTENTO</p>
 </section>
@@ -25,7 +29,8 @@
       <li><b>Cada salto gasta 1 ⚡ de energía.</b> Para recargar, pulsa <b>RESPONDER</b>: si aciertas ganas mucha energía; si fallas, solo un poco.</li>
       <li><b>Escala la torre</b> saltando de plataforma en plataforma. La torre crece por etapas de la economía: de la agricultura a la innovación.</li>
       <li><b>Si caes, pierdes altura.</b> Los pisos anchos con bandera son tu red de seguridad: nunca caes por debajo del último que pisaste.</li>
-      <li><b>Más arriba</b> hay plataformas que se mueven y otras frágiles que se derrumban como una recesión. Recoge los ⚡ que flotan.</li>
+      <li><b>Más arriba</b> hay plataformas que se mueven, otras frágiles que se derrumban como una recesión y trampolines verdes que te lanzan alto gratis. Recoge los ⚡ que flotan.</li>
+      <li><b>Doble salto:</b> en el aire puedes saltar una vez más (gasta 1 ⚡). <b>Racha:</b> dos aciertos seguidos te dan energía extra y un aura dorada.</li>
       <li><b>Gana quien acierta más;</b> en empate, quien sube más alto y luego quien cae menos.</li>
     </ol>
     <p class="cc-teclas"><b>Computador:</b> ← → o A D para moverte · Espacio, ↑ o W para saltar · Enter para responder.<br>
