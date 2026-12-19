@@ -10,6 +10,7 @@ import { iniciarEvaluacion } from '../base/estudiante.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
 import { crearEscena, ETAPAS, FORMAS } from './escena3d.js';
+import * as PF from './perfil.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -87,6 +88,9 @@ portada = false;
 $('portada').hidden = true; $('ccComoCapa').hidden = true;
 document.body.classList.remove('en-portada'); $('juego').hidden = false;
 
+const perfil = await PF.cargar(sesion.estudiante, sesion.prueba);
+if (E3) E3.accesorio(perfil.accesorio);
+
 const N = sesion.preguntas.length;
 const E_OK = ENERGIA[sesion.ajustes.energia] || ENERGIA.generosa, E_MAL = Math.max(3, Math.round(E_OK / 3));
 /* Altura de la torre: con todo correcto se llega a la cumbre con algo de margen para errores de salto */
@@ -135,6 +139,7 @@ function responder(p, i) {
   if (respondidas.has(p.pos)) return;
   const r = sesion.responder(p.pos, i); respondidas.add(p.pos);
   st.racha = r.ok ? st.racha + 1 : 0; if (E3) E3.cara(r.ok ? 'feliz' : 'triste', 2);
+  if (r.ok && st.racha % 3 === 0) ponerRegalo();
   const extraRacha = st.racha >= 2 ? Math.min(3, st.racha - 1) : 0;
   const gana = (r.ok ? E_OK : E_MAL) + extraRacha; st.energia += gana; pulso();
   if (E3) { if (r.ok) { E3.confeti(yo.x, yo.y + 1, 30); E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); } }
@@ -199,6 +204,7 @@ function peligros(dt) {
   caidas.forEach(o => {
     if (o.aviso > 0) { o.aviso -= dt; return; }
     o.vy = Math.max(-16, o.vy - 20 * dt); o.y += o.vy * dt;
+    if (tiene('escudo') && Math.abs(o.x - yo.x) < 1.1 && Math.abs(o.y - (yo.y + 0.55)) < 1.1) { o.fuera = true; if (E3) { E3.chispear(o.x, o.y, '#5fd3ff', 14, 1.2); E3.texto(o.x, o.y, '¡Bloqueado!'); } return; }
     if (Math.abs(o.x - yo.x) < 0.65 && Math.abs(o.y - (yo.y + 0.55)) < 0.75) {   /* golpe: empuja al escalador y lo hace caer */
       o.fuera = true; st.golpes = (st.golpes || 0) + 1; yo.vx = (yo.x >= o.x ? 1 : -1) * 7; yo.vy = 3.5; yo.enSuelo = false; yo.despegue = yo.y;
       sonar.crujir(); if (E3) { E3.cara('triste', 1.2); E3.chispear(o.x, o.y, '#ff6b5e', 16, 1.2); E3.texto(yo.x, yo.y + 1, '¡Golpe!', 'mal'); E3.sacudir(0.6); }
@@ -210,7 +216,7 @@ function peligros(dt) {
 const topeDe = i => (plats[i].yAhora ?? plats[i].y) - (plats[i].caidaY || 0);
 const xDe = i => plats[i].xAhora ?? plats[i].x;
 function paso(dt) {
-  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt);
+  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt); poderes(dt);
   /* Plataformas móviles y frágiles */
   plats.forEach(p => {
     if (p.tipo === 'elevador') p.yAhora = p.y + Math.sin(tSim * p.vel + p.fase) * p.ampY;
@@ -227,14 +233,17 @@ function paso(dt) {
   const acel = yo.enSuelo ? 42 : 26;
   yo.vx += Math.max(-acel * dt, Math.min(acel * dt, dir * VMAX - yo.vx));
   /* Salto: con margen de 0,1 s al dejar el borde y al pulsar antes de aterrizar */
+  yo.aleteo = Math.max(0, (yo.aleteo || 0) - dt);
   yo.coyote = yo.enSuelo ? 0.1 : Math.max(0, yo.coyote - dt); yo.buffer = Math.max(0, yo.buffer - dt);
-  if (yo.buffer > 0 && (yo.coyote > 0 || (!yo.enSuelo && !yo.dobleUsado && yo.buffer > 0.1))) {
+  if (yo.buffer > 0 && (yo.coyote > 0 || (!yo.enSuelo && (!yo.dobleUsado || (tiene('alas') && !(yo.aleteo > 0))) && yo.buffer > 0.1))) {
     const doble = !(yo.coyote > 0);
     yo.buffer = 0;
-    if (st.energia > 0) {
-      st.energia--; yo.enSuelo = false; yo.coyote = 0;
-      if (doble) { yo.vy = DOBLE; yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
-      else { yo.vy = SALTO; yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6); }
+    const gratis = tiene('alas') || tiene('super');
+    if (st.energia > 0 || gratis) {
+      if (!gratis) st.energia--; yo.enSuelo = false; yo.coyote = 0;
+      if (doble && tiene('alas')) { yo.vy = Math.max(yo.vy, 4.5); yo.aleteo = 0.35; yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2, '#ffffff'); }
+      else if (doble) { yo.vy = DOBLE * (tiene('super') ? 1.25 : 1); yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
+      else { yo.vy = SALTO * (tiene('super') ? 1.3 : 1); yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6); }
       hud();
     }
     else { sonar.sinEnergia(); if (respondidas.size < N) { avisar('¡Sin energía! Responde una pregunta para seguir saltando.'); abrirPregunta(); } }
@@ -248,7 +257,7 @@ function paso(dt) {
     else yo.y = topeDe(yo.plat);
   }
   if (!yo.enSuelo) {
-    const yAntes = yo.y; yo.vy = Math.max(-20, yo.vy - GRAV * dt); yo.y += yo.vy * dt;
+    const yAntes = yo.y; yo.vy = Math.max(tiene('alas') ? -6 : -20, yo.vy - GRAV * (tiene('alas') ? 0.6 : 1) * dt); yo.y += yo.vy * dt;
     if (yo.vy <= 0) {
       let mejor = -1, mejorY = -Infinity;
       plats.forEach((p, i) => { if (p.oculta || p.cae) return; const top = topeDe(i);
@@ -273,6 +282,42 @@ function paso(dt) {
   } else quietoSinEnergia = 0;
   guardarT += dt; if (guardarT > 2) { guardarT = 0; guardar(); }
 }
+/* ══════════ Superpoderes ══════════
+   Con 3 aciertos seguidos aparece una caja de regalo en una plataforma de adelante;
+   al tocarla da un poder corto al azar. Se ganan respondiendo bien, no por suerte. */
+const PODERES = {
+  alas:   { ico: '🕊️', nombre: 'ALAS',        txt: 'Aletea en el aire todas las veces que quieras, sin gastar energía', dur: 3 },
+  escudo: { ico: '🛡️', nombre: 'ESCUDO',      txt: 'Los objetos rebotan y las plataformas frágiles aguantan', dur: 8 },
+  iman:   { ico: '🧲', nombre: 'IMÁN',        txt: 'Atraes la energía ⚡ que flota cerca', dur: 8 },
+  super:  { ico: '🚀', nombre: 'SÚPER SALTO', txt: 'Saltos más altos y gratis', dur: 6 }
+};
+const tiene = t => st.poder && st.poder.tipo === t;
+function ponerRegalo() {
+  if (st.regalo != null) return;
+  for (let i = yo.plat + 2; i < plats.length - 1; i++) if (plats[i].tipo !== 'fragil' && plats[i].tipo !== 'resorte') { st.regalo = i; break; }
+  if (st.regalo != null) avisar('🎁 ¡Racha de 3! Hay un regalo con un superpoder más adelante.', 4000);
+}
+function darPoder() {
+  /* Orden fijo, igual para todos: así el poder no depende de la suerte */
+  const ORDEN = ['escudo', 'super', 'iman', 'alas'], tipo = ORDEN[(st.regalos || 0) % ORDEN.length], P = PODERES[tipo]; st.regalos = (st.regalos || 0) + 1;
+  st.regalo = null; st.poder = { tipo, resta: P.dur };
+  cartel(P.ico + ' ' + P.nombre, P.txt); sonar.hito(); if (E3) { E3.poder(tipo); E3.confeti(yo.x, yo.y + 1, 40); E3.cara('feliz', 2); }
+  hudPoder(); guardar();
+}
+function hudPoder() {
+  const b = $('ccPoder'); if (!st.poder) { b.hidden = true; return; }
+  const P = PODERES[st.poder.tipo]; b.hidden = false;
+  b.querySelector('b').textContent = P.ico + ' ' + P.nombre; b.querySelector('i').style.width = Math.max(0, st.poder.resta / P.dur * 100) + '%';
+}
+function poderes(dt) {
+  if (st.regalo != null) { const p = plats[st.regalo]; if (Math.abs(yo.x - xDe(st.regalo)) < 0.8 && Math.abs(yo.y + 0.5 - (topeDe(st.regalo) + 0.8)) < 1) darPoder(); else if (p.oculta) st.regalo = null; }
+  if (!st.poder) return;
+  st.poder.resta -= dt;
+  if (tiene('iman')) orbes.forEach(o => { if (o.tomado) return; const dx = yo.x - o.x, dy = yo.y + 0.5 - o.y; if (dx * dx + dy * dy < 36) { o.x += dx * dt * 3; o.y += dy * dt * 3; } });
+  if (st.poder.resta <= 0) { st.poder = null; if (E3) E3.poder(null); avisar('Se acabó tu superpoder.'); }
+  hudPoder();
+}
+
 /* Tutorial: una pista corta en cada una de las primeras plataformas */
 function tutorial(i) {
   if (st.tuto == null || i < st.tuto) return;
@@ -297,7 +342,7 @@ function aterrizar(i, top) {
     if (E3) { E3.anillo(yo.x, yo.y, '#4fd1a5'); E3.chispear(yo.x, yo.y + 0.2, '#4fd1a5', 12); E3.texto(yo.x, yo.y, '¡BOING!'); }
   }
   if (cayo > 3.6) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
-  if (p.tipo === 'fragil' && !(p.temblorT > 0)) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
+  if (p.tipo === 'fragil' && !(p.temblorT > 0) && !tiene('escudo')) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
   if ((p.tipo === 'piso' || p.control) && i > st.piso) {
     st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); } sonar.bandera();
     if (i < plats.length - 1) { const g = $('ccGuardado'); g.classList.remove('show'); void g.offsetWidth; g.classList.add('show'); }
@@ -316,7 +361,7 @@ function aterrizar(i, top) {
 
 /* Dónde aterrizará el escalador si sigue igual (para la marca en el aire) */
 function marcaAterrizaje() {
-  if (yo.enSuelo) return null;
+  if (yo.enSuelo || tiene('alas')) return null;
   let x = yo.x, y = yo.y, vy = yo.vy; const dt = 1 / 30;
   for (let k = 0; k < 75; k++) {
     const yA = y; vy = Math.max(-20, vy - GRAV * dt); y += vy * dt; x += yo.vx * dt;
@@ -337,12 +382,34 @@ function sueloBajo() {
 async function finalizar() {
   if (terminado) return;
   if (respondidas.size < N) { abrirPregunta(); return; }
-  st.fase = 'fin'; guardar(); terminado = true;
+  st.fase = 'fin';
+  if (!st.metrosDados) { st.metrosAntes = perfil.metros; perfil.metros += Math.round(st.alturaMax); perfil.partidas = (perfil.partidas || 0) + 1; st.metrosDados = true; }
+  PF.guardar(sesion.estudiante, perfil, sesion.prueba);   /* antes de enviar la nota, por si se cierra la pestaña */
+  guardar(); terminado = true;
   const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   sesion.mostrarResumen($('final'), res);
+  recompensas();
   const big = $('final').querySelector('.ev-big');
   if (big) big.insertAdjacentElement('afterend', el('p', 'cc-res', 'Altura máxima: ' + Math.round(st.alturaMax) + ' m' + (st.cumbre ? ' (¡cumbre!)' : '') + ' · Caídas: ' + st.caidas + ' · Etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre));
+}
+
+/* Recompensas: los metros de esta escalada se suman al perfil (una sola vez) y desbloquean accesorios */
+function recompensas() {
+  const antes = st.metrosAntes ?? perfil.metros;
+  const nuevos = PF.ACCESORIOS.filter(a => a.metros > antes && a.metros <= perfil.metros);
+  const tarjeta = el('div', 'ev-card cc-premios');
+  tarjeta.append(el('h3', null, '🎁 Tus recompensas'));
+  const sig = PF.siguiente(perfil.metros);
+  tarjeta.append(el('p', 'cc-premios-txt', 'Llevas ' + perfil.metros + ' m escalados en el año (+' + Math.round(st.alturaMax) + ' m hoy).' + (sig ? ' Te faltan ' + (sig.metros - perfil.metros) + ' m para: ' + sig.nombre + '.' : ' ¡Desbloqueaste todo!')));
+  if (nuevos.length) tarjeta.append(el('p', 'cc-premios-nuevo', '✨ ¡Nuevo! ' + nuevos.map(a => a.nombre).join(', ')));
+  const fila = el('div', 'cc-premios-fila');
+  const pintar = () => { fila.textContent = ''; PF.ACCESORIOS.forEach(a => {
+    const libre = perfil.metros >= a.metros, b = el('button', 'cc-premio' + (perfil.accesorio === a.id ? ' sel' : '') + (libre ? '' : ' bloq'), libre ? a.nombre : '🔒 ' + a.metros + ' m'); b.type = 'button'; b.disabled = !libre;
+    b.addEventListener('click', () => { perfil.accesorio = a.id; if (E3) E3.accesorio(a.id); PF.guardar(sesion.estudiante, perfil, sesion.prueba); pintar(); });
+    fila.append(b); }); };
+  pintar(); tarjeta.append(fila, el('p', 'cc-premios-nota', 'El accesorio elegido lo lleva tu escalador en las próximas ADAs.'));
+  $('final').append(tarjeta);
 }
 
 /* ══════════ Bucle ══════════ */
@@ -354,16 +421,16 @@ function cuadro(now) {
     while (acum >= PASO && n < 8) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
   } else acum = 0;
-  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), mejor: st.alturaMax }, now);
+  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax }, now);
   musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)));
   if (corriendo) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); else guardar(); });
 
 /* ══════════ Arranque ══════════ */
-hud();
+hud(); if (st.poder && E3) E3.poder(st.poder.tipo); hudPoder();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
 else { st.tuto = 0; tutorial(0); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__cc = { get caidas() { return caidas; }, peligros, marcaAterrizaje, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

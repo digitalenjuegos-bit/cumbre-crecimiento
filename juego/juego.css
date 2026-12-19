@@ -106,3 +106,17 @@ body.tactil .cc-responder small { display: none; }
 .cc-guardado small { display: block; margin-top: 2px; font: 800 14px var(--ev-fuente); color: #eafff1; }
 .cc-guardado.show { animation: ccGuardado 2.2s ease-out forwards; }
 @keyframes ccGuardado { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
+
+.cc-poder { position: absolute; top: 104px; left: 12px; z-index: 6; pointer-events: none; background: rgba(27,37,64,.85); border: 2px solid #ffd23f; border-radius: 14px; padding: 6px 12px; min-width: 150px; }
+.cc-poder b { display: block; font: 900 15px var(--ev-fuente); color: #fff; letter-spacing: .5px; }
+.cc-poder span { display: block; height: 7px; margin-top: 4px; background: rgba(255,255,255,.2); border-radius: 4px; overflow: hidden; }
+.cc-poder i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffd23f, #ff7a3d); transition: width .1s linear; }
+.cc-premios { max-width: 640px; margin: 16px auto 0; }
+.cc-premios h3 { margin: 0 0 6px; }
+.cc-premios-txt { margin: 0 0 6px; font-weight: 700; }
+.cc-premios-nuevo { margin: 0 0 8px; font-weight: 900; color: #1d7a43; }
+.cc-premios-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-premio { font: 800 13px var(--ev-fuente); border: 2px solid #c9d3e6; background: #fff; border-radius: 12px; padding: 7px 12px; cursor: pointer; }
+.cc-premio.sel { border-color: #2fb565; background: #e8fff0; }
+.cc-premio.bloq { opacity: .55; cursor: default; }
+.cc-premios-nota { margin: 8px 0 0; font-size: 13px; opacity: .8; }

@@ -11,6 +11,11 @@ Juego original de escalada de plataformas en 2D (estilo caricatura) para Econom�
 - Termina al llegar a la cumbre (tras responder todo) o cuando, sin preguntas pendientes, se acaba la energía.
 - Ranking: aciertos (ocultos), luego altura máxima, luego menos caídas.
 
+## Superpoderes y recompensas
+
+- Con 3 aciertos seguidos aparece una caja de regalo en una plataforma de adelante. Al tocarla da un poder corto, en orden fijo e igual para todos: escudo (8 s), súper salto (6 s), imán de energía (8 s) y alas (3 s).
+- Los metros de cada escalada se suman al perfil del estudiante en `juegos/cumbre-crecimiento/perfiles/<estudiante>` y desbloquean accesorios de adorno (60, 150, 300, 500 y 800 m). No ayudan a escalar ni cambian la nota. En modo prueba no se guarda nada en Firebase.
+
 ## Archivos
 
 - `juego/juego.js`: reglas, física en pasos fijos de 1/60 s, preguntas y guardado.

@@ -243,6 +243,31 @@ export function crearEscena(canvas) {
   const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.38, 0.55, 0); cuerpo.add(hom);
     hom.add(pieza(G.capsula, mChaqueta, [0, -0.09, 0], [0.05, 0.05, 0.05], 0.03));
     hom.add(pieza(G.esfera, M('#ffffff'), [0, -0.19, 0], [0.065, 0.065, 0.065], 0.025)); return hom; });
+  /* Accesorios que se desbloquean con los metros escalados en el año */
+  const acc = {};
+  acc.gafas = new THREE.Group(); [-1, 1].forEach(sx => acc.gafas.add(pieza(G.esferaB, M('#1b1d2e'), [sx * 0.15, 0.08, 0.42], [0.12, 0.1, 0.03], 0.02)));
+  acc.gafas.add(pieza(G.caja, M('#1b1d2e'), [0, 0.1, 0.43], [0.12, 0.025, 0.02], 0)); cabeza.add(acc.gafas);
+  acc.bufanda = new THREE.Group(); acc.bufanda.add(pieza(new THREE.TorusGeometry(0.3, 0.075, 8, 24), M('#e8434f'), [0, -0.3, 0], [1, 1, 1], 0.03));
+  acc.bufanda.children[0].rotation.x = Math.PI / 2; acc.bufanda.add(pieza(G.caja, M('#e8434f'), [0.18, -0.46, 0.25], [0.1, 0.25, 0.04], 0.03)); cabeza.add(acc.bufanda);
+  acc.copa = new THREE.Group(); acc.copa.add(pieza(G.cil, M('#23243a'), [0, 0.6, -0.04], [0.2, 0.36, 0.2], 0.03), pieza(G.cil, M('#23243a'), [0, 0.43, -0.04], [0.32, 0.04, 0.32], 0.03), pieza(G.cil, M('#e8434f'), [0, 0.5, -0.04], [0.205, 0.06, 0.205], 0)); cabeza.add(acc.copa);
+  acc.capa = new THREE.Group(); acc.capa.add(pieza(G.caja, M('#7b3fe4'), [0, 0.35, -0.38], [0.62, 0.7, 0.04], 0.03)); acc.capa.children[0].rotation.x = 0.25; cuerpo.add(acc.capa);
+  acc.corona = new THREE.Group(); const mOro = M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.4 });
+  acc.corona.add(pieza(G.cil, mOro, [0, 0.47, -0.04], [0.26, 0.08, 0.26], 0.03)); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; acc.corona.add(pieza(G.cono, mOro, [Math.sin(a) * 0.22, 0.57, Math.cos(a) * 0.22 - 0.04], [0.06, 0.12, 0.06], 0.02)); }
+  cabeza.add(acc.corona);
+  const accesorio = id => { Object.entries(acc).forEach(([k, g]) => { g.visible = k === id; }); if (id === 'copa' || id === 'corona') { linterna.visible = hl.visible = true; } };
+  accesorio(null);
+  /* Superpoderes: alas, burbuja de escudo, imán y zapatos de súper salto */
+  const alas = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 0.3, 0.75, -0.3); g.add(pieza(G.esfera, M('#ffffff', { emissive: '#cfe8ff', emissiveIntensity: 0.5 }), [sx * 0.32, 0.12, 0], [0.38, 0.16, 0.05], 0.03)); g.visible = false; yo.add(g); return g; });
+  const burbuja = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16), new THREE.MeshBasicMaterial({ color: '#3fc8ff', transparent: true, opacity: 0.38, depthWrite: false })); burbuja.position.y = 0.55; burbuja.visible = false; yo.add(burbuja);
+  const iman = new THREE.Group(); iman.add(pieza(new THREE.TorusGeometry(0.16, 0.06, 8, 18, Math.PI), M('#e8434f'), [0, 0, 0], [1, 1, 1], 0.03)); iman.children[0].rotation.z = Math.PI;
+  [-1, 1].forEach(sx => iman.add(pieza(G.caja, M('#d9dce6'), [sx * 0.16, 0.05, 0], [0.12, 0.1, 0.12], 0.02))); iman.position.set(0, 1.45, 0); iman.visible = false; yo.add(iman);
+  const anilloSuper = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: '#36e07a' })); anilloSuper.rotation.x = Math.PI / 2; anilloSuper.position.y = 0.05; anilloSuper.visible = false; yo.add(anilloSuper);
+  let poderAct = null;
+  const poder = tipo => { poderAct = tipo; alas.forEach(a => { a.visible = tipo === 'alas'; }); burbuja.visible = tipo === 'escudo'; iman.visible = tipo === 'iman'; anilloSuper.visible = tipo === 'super'; };
+  /* Caja de regalo que aparece tras una racha de 3 aciertos */
+  const regalo = new THREE.Group(); regalo.add(pieza(G.caja, M('#e8434f'), [0, 0, 0], [0.5, 0.45, 0.5], 0.04), pieza(G.caja, M('#ffd23f'), [0, 0, 0], [0.52, 0.47, 0.12], 0), pieza(G.caja, M('#ffd23f'), [0, 0, 0], [0.12, 0.47, 0.52], 0), pieza(G.esfera, M('#ffd23f'), [0, 0.3, 0], [0.12, 0.08, 0.12], 0.02));
+  const hReg = halo('#ffd84a', 1.6, 1); regalo.add(hReg); regalo.visible = false; scene.add(regalo);
+
   /* Sombra redonda debajo del escalador (proyectada sobre la plataforma más cercana) */
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2; scene.add(sombra);
@@ -373,6 +398,11 @@ export function crearEscena(canvas) {
     /* Ambiente de cada etapa: hojas, chispas, monedas, burbujas, píxeles, estrellas */
     if (!e.portada && Math.random() < 0.35) { const A = [['#7bc74d', '#ffb347'], ['#e0a060', '#ffd23f'], ['#ffb347', '#9aa3ad'], ['#ffd23f', '#ffe14a'], ['#ffffff', '#ff9ab8'], ['#5fffd0', '#5fb8ff'], ['#b58cff', '#ffffff'], ['#ffffff', '#9fe0ff']][et];
       particula(cam.x + (Math.random() - 0.5) * 26, cam.y + 11, -1 - Math.random() * 3, A[Math.random() < 0.5 ? 0 : 1], { vx: 0.6 + Math.random(), vy: -1.2 - Math.random(), vida: 9, tam: 0.08 + Math.random() * 0.06, grav: 0, caja: et < 4 }); }
+    if (e.regalo) { regalo.visible = true; regalo.position.set(e.regalo.x, e.regalo.y + Math.sin(t / 250) * 0.15, 0.2); regalo.rotation.y = t / 500; } else regalo.visible = false;
+    if (poderAct === 'alas') alas.forEach((a, k) => { a.rotation.z = (k ? -1 : 1) * (0.2 + Math.sin(t / 70) * 0.5); });
+    if (poderAct === 'escudo') burbuja.scale.setScalar(1 + Math.sin(t / 160) * 0.05);
+    if (poderAct === 'iman') iman.rotation.y = t / 200;
+    if (poderAct === 'super') { anilloSuper.scale.setScalar(1 + (t / 400 % 1) * 0.6); anilloSuper.material.opacity = 1; }
     const racha = e.racha || 0;
     aura.visible = racha >= 2; aura.rotation.z = t / 200; aura.position.y = 0.6 + Math.sin(t / 150) * 0.25; aura.material.color.set(racha >= 3 ? '#ff6a3d' : '#ffd23f');
     luzYo.intensity = racha >= 2 ? 1.5 : 0;
@@ -406,5 +436,5 @@ export function crearEscena(canvas) {
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
     renderer.render(scene, camera);
   }
-  return { zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }
