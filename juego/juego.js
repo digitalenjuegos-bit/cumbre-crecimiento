@@ -16,7 +16,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 /* ══════════ Física (unidades = metros) ══════════ */
 const GRAV = 24, SALTO = 10.6, DOBLE = 8.2, RESORTE = 15.5, VMAX = 5.2, BORDE = 9, PASO = 1 / 60;
-const ENERGIA = { generosa: 12, normal: 9, justa: 7 };
+const ENERGIA = { generosa: 18, normal: 14, justa: 10 };
 
 /* ══════════ Torre (igual para todos: semilla fija) ══════════ */
 function azar(sem) { return () => { sem |= 0; sem = sem + 0x6D2B79F5 | 0; let t = Math.imul(sem ^ sem >>> 15, 1 | sem); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -31,13 +31,15 @@ function generar(numPlat) {
     y += 1.4 + r() * 0.5 + et * 0.02;
     if (piso) { x = Math.max(-BORDE + 3, Math.min(BORDE - 3, x + (r() - 0.5) * 3)); plats.push({ x, y, w: 6, tipo: 'piso', forma: 'nube', bandera: true, final: i === P }); continue; }
     const forma = NOMBRES_FORMA[Math.floor(r() * NOMBRES_FORMA.length)];
-    const w = Math.max(1.2, FORMAS[forma] - et * 0.08);
-    let nx = x + (r() < 0.5 ? -1 : 1) * (1.4 + r() * 1.8);
-    if (Math.abs(nx) > BORDE - w / 2) nx = x - Math.sign(nx) * (1.4 + r() * 1.8);
+    const w = Math.max(1.1, FORMAS[forma] - et * 0.11);   /* más angostas arriba */
+    const salto = () => 1.6 + r() * 2.0 + et * 0.07;          /* más separadas arriba */
+    let nx = x + (r() < 0.5 ? -1 : 1) * salto();
+    if (Math.abs(nx) > BORDE - w / 2) nx = x - Math.sign(nx) * salto();
     x = Math.max(-BORDE + w / 2, Math.min(BORDE - w / 2, nx));
-    const q = r(), tipo = et >= 4 && q < 0.2 ? 'fragil' : et >= 2 && q >= 0.2 && q < 0.45 ? 'movil' : et >= 1 && q >= 0.92 ? 'resorte' : 'normal';
+    const pf = et >= 2 ? 0.16 + et * 0.025 : 0, pm = et >= 1 ? 0.22 + et * 0.03 : 0;   /* frágiles desde la etapa 3, móviles desde la 2, cada vez más */
+    const q = r(), tipo = q < pf ? 'fragil' : q < pf + pm ? 'movil' : et >= 1 && q >= 0.93 ? 'resorte' : 'normal';
     const p = { x, y, w: tipo === 'resorte' ? 1.6 : w, tipo, forma: tipo === 'resorte' ? 'resorte' : forma };
-    if (tipo === 'movil') { p.amp = Math.min(1.6, BORDE - w / 2 - Math.abs(x)); p.vel = 0.8 + r() * 0.6; p.fase = r() * 6; if (p.amp < 0.4) p.tipo = 'normal'; }
+    if (tipo === 'movil') { p.amp = Math.min(1.6 + et * 0.12, BORDE - w / 2 - Math.abs(x)); p.vel = 0.9 + r() * 0.7 + et * 0.12; p.fase = r() * 6; if (p.amp < 0.4) p.tipo = 'normal'; }
     plats.push(p);
     if (i % 4 === 2) orbes.push({ i: orbes.length, plat: i, x, y: y + 0.9, tomado: false });
   }
@@ -84,10 +86,10 @@ document.body.classList.remove('en-portada'); $('juego').hidden = false;
 const N = sesion.preguntas.length;
 const E_OK = ENERGIA[sesion.ajustes.energia] || ENERGIA.generosa, E_MAL = Math.max(3, Math.round(E_OK / 3));
 /* Altura de la torre: con todo correcto se llega a la cumbre con algo de margen para errores de salto */
-generar(Math.max(30, Math.min(200, Math.round(N * E_OK * 0.9 / 10) * 10)));
+generar(Math.max(30, Math.min(260, Math.round(N * E_OK * 0.9 / 10) * 10)));
 if (E3) E3.construir(plats, etapaDe);
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
-let st = Object.assign({ fase: 'escalar', x: 0, y: 0, energia: 3, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0 }, sesion.estadoGuardado || {});
+let st = Object.assign({ fase: 'escalar', x: 0, y: 0, energia: 8, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0 }, sesion.estadoGuardado || {});
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
 let terminado = false;
@@ -99,6 +101,7 @@ plats.forEach((p, i) => { if (p.tipo === 'piso' && i > 0 && i < plats.length - 1
 function hud() {
   $('ccEnergia').textContent = st.energia; $('ccEnergia').parentElement.classList.toggle('vacia', st.energia === 0);
   $('ccAltura').textContent = Math.round(yo.y) + ' m';
+  const sg = Math.floor(st.tiempoMs / 1000); $('ccTiempo').textContent = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   $('ccPreg').textContent = respondidas.size + ' / ' + N;
   $('ccEtapa').textContent = 'Etapa ' + (etapaDe(Math.max(1, yo.plat)) + 1) + ' · ' + ETAPAS[etapaDe(Math.max(1, yo.plat))].nombre;
   $('ccMedidorYo').style.bottom = Math.min(100, 100 * yo.y / plats[plats.length - 1].y) + '%';
@@ -257,7 +260,7 @@ function aterrizar(i, top) {
     if (E3) { E3.anillo(yo.x, yo.y, '#4fd1a5'); E3.chispear(yo.x, yo.y + 0.2, '#4fd1a5', 12); E3.texto(yo.x, yo.y, '¡BOING!'); }
   }
   if (cayo > 2.6) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
-  if (p.tipo === 'fragil' && !(p.temblorT > 0)) p.temblorT = 0.7;
+  if (p.tipo === 'fragil' && !(p.temblorT > 0)) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
   if (p.tipo === 'piso' && i > st.piso) {
     st.piso = i; if (E3) { E3.confeti(xDe(i) + p.w / 2 - 0.4, yo.y + 1.6, 50); E3.sacudir(0.3); } sonar.bandera();
     if (i < plats.length - 1) avisar('🚩 Bandera: si caes, vuelves a esta nube.');
@@ -285,7 +288,7 @@ async function finalizar() {
   if (terminado) return;
   if (respondidas.size < N) { abrirPregunta(); return; }
   st.fase = 'fin'; guardar(); terminado = true;
-  const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
+  const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   sesion.mostrarResumen($('final'), res);
   const big = $('final').querySelector('.ev-big');
@@ -310,7 +313,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ulti
 /* ══════════ Arranque ══════════ */
 hud();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
-else { avisar('Empiezas con 3 ⚡. Pulsa RESPONDER para ganar más energía.', 4000); }
+else { avisar('Empiezas con 8 ⚡. Pulsa RESPONDER para ganar más energía.', 4000); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
 window.__cc = { E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

@@ -19,10 +19,11 @@ export const JUEGO = {
   /* Desempate después de los aciertos ocultos: mayor altura alcanzada, luego menos caídas */
   metricas: [
     { clave: 'altura', etiqueta: 'Altura máxima (m)', formato: 'numero', orden: 'desc' },
+    { clave: 'tiempo', etiqueta: 'Tiempo', formato: 'tiempo', orden: 'asc' },
     { clave: 'caidas', etiqueta: 'Caídas', formato: 'numero', orden: 'asc' }
   ],
   ajustesExtra: [
-    { clave: 'energia', etiqueta: 'Energía por respuesta correcta', opciones: [['generosa', 'Generosa (12 saltos)'], ['normal', 'Normal (9 saltos)'], ['justa', 'Justa (7 saltos)']], defecto: 'generosa' }
+    { clave: 'energia', etiqueta: 'Energía por respuesta correcta', opciones: [['generosa', 'Generosa (18 saltos)'], ['normal', 'Normal (14 saltos)'], ['justa', 'Justa (10 saltos)']], defecto: 'generosa' }
   ]
 };
 
