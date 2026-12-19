@@ -157,6 +157,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Enter') { e.preventDefault(); abrirPregunta(); return; }
   if (e.code === 'KeyM') { alternarMudo(); hud(); return; }
+  if (e.code === 'KeyZ') { cambiarZoom(); return; }
   if (e.code === 'KeyP') { alternarPausa(); return; }
   const a = MAPA[e.code]; if (!a) return;
   e.preventDefault(); if (a === 'saltar' && !teclas.has('saltar')) yo.buffer = 0.12; teclas.add(a);
@@ -173,6 +174,8 @@ document.querySelectorAll('#ccTactil button').forEach(b => {
 });
 $('ccResponder').addEventListener('click', abrirPregunta);
 $('ccMudo').addEventListener('click', () => { alternarMudo(); hud(); });
+function cambiarZoom() { if (E3) avisar('Cámara: ' + E3.zoom(), 1200); }
+$('ccZoom').addEventListener('click', cambiarZoom);
 function alternarPausa() { pausado = !pausado; $('ccPausa').textContent = pausado ? '▶' : '⏸'; if (pausado) avisar('Pausa. Pulsa ▶ o P para seguir.', 100000); else { $('ccAviso').classList.remove('show'); ultimo = performance.now(); } }
 $('ccPausa').addEventListener('click', alternarPausa);
 
@@ -309,4 +312,4 @@ if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) +
 else { avisar('Empiezas con 3 ⚡. Pulsa RESPONDER para ganar más energía.', 4000); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__cc = { get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

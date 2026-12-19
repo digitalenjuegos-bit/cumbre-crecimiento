@@ -1,6 +1,6 @@
 /* Cumbre del Crecimiento: estilos propios del juego (la base pone los de evaluación). */
 .cc-body { margin: 0; overflow-x: hidden; background: #7fd3f7; }
-#ccEscena { position: fixed; inset: 0; z-index: 0; touch-action: none; display: block; }
+#ccEscena { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; touch-action: none; display: block; }
 body.en-final #ccEscena { display: none; }
 #final { position: relative; z-index: 5; }
 

@@ -196,7 +196,9 @@ export function crearEscena(canvas) {
   function redimensionar() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', redimensionar); redimensionar();
 
-  let sacudida = 0, cam = { x: 0, y: 2, d: 13 }, tPrev = performance.now(), fpsT = 0, fpsN = 0;
+  /* Zoom: 0 cerca, 1 normal (por defecto), 2 lejos; se recuerda en el equipo */
+  const ZOOM = [0.8, 1.05, 1.35]; let zoom = Math.min(2, Math.max(0, +(localStorage.getItem('cc_zoom') ?? 1)));
+  let sacudida = 0, cam = { x: 0, y: 2, d: 20 }, tPrev = performance.now(), fpsT = 0, fpsN = 0;
   const cA = new THREE.Color(), cB = new THREE.Color(), cArr = new THREE.Color(), cAba = new THREE.Color();
   function render(e, t) {
     const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
@@ -204,13 +206,14 @@ export function crearEscena(canvas) {
     fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 30 && calidad > 0.75) { calidad = Math.max(0.75, calidad - 0.25); renderer.setPixelRatio(calidad); } }
     const s = e.yo, cayendo = !s.enSuelo && s.vy < -9;
     /* Cámara: un poco de lado y desde arriba; se aleja al caer rápido y en pantallas angostas */
-    const dBase = Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * (e.portada ? 0.85 : 1);
+    const dBase = e.portada ? Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * 0.85
+      : Math.max(14, 6.8 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * ZOOM[zoom];
     cam.d += ((dBase + (cayendo ? 3 : 0)) - cam.d) * Math.min(1, dt * 3);
     cam.x += (s.x * (camera.aspect < 1 ? 1 : 0.85) - cam.x) * Math.min(1, dt * 4);
-    cam.y += ((s.y + (e.portada ? 1.2 : 1.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
+    cam.y += ((s.y + (e.portada ? 1.2 : 1.8 + zoom * 0.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
     sacudida = Math.max(0, sacudida - dt * 2.5);
     const sh = sacudida * sacudida * 0.6;
-    camera.position.set(cam.x + 0.9 + (e.portada ? Math.sin(t / 2500) * 2 : 0) + (Math.random() - 0.5) * sh, cam.y + 1.6 + (Math.random() - 0.5) * sh, cam.d);
+    camera.position.set(cam.x + 0.9 + (e.portada ? Math.sin(t / 2500) * 2 : 0) + (Math.random() - 0.5) * sh, cam.y + (e.portada ? 1.6 : 1.2) + (Math.random() - 0.5) * sh, cam.d);
     camera.lookAt(cam.x, cam.y, 0);
     cielo.position.copy(camera.position); estrellas.position.set(camera.position.x, camera.position.y, 0);
 
@@ -252,7 +255,7 @@ export function crearEscena(canvas) {
     marca.visible = !e.portada && e.mejor > 2 && e.mejor - s.y > 1.5; marca.position.set(cam.x, e.mejor, 0);
     /* Ambiente de cada etapa: hojas, chispas, monedas, burbujas, píxeles, estrellas */
     if (!e.portada && Math.random() < 0.35) { const A = [['#7bc74d', '#ffb347'], ['#e0a060', '#ffd23f'], ['#ffb347', '#9aa3ad'], ['#ffd23f', '#ffe14a'], ['#ffffff', '#ff9ab8'], ['#5fffd0', '#5fb8ff'], ['#b58cff', '#ffffff'], ['#ffffff', '#9fe0ff']][et];
-      particula(cam.x + (Math.random() - 0.5) * 16, cam.y + 7, -1 - Math.random() * 3, A[Math.random() < 0.5 ? 0 : 1], { vx: 0.6 + Math.random(), vy: -1.2 - Math.random(), vida: 6, tam: 0.06 + Math.random() * 0.05, grav: 0, caja: et < 4 }); }
+      particula(cam.x + (Math.random() - 0.5) * 26, cam.y + 11, -1 - Math.random() * 3, A[Math.random() < 0.5 ? 0 : 1], { vx: 0.6 + Math.random(), vy: -1.2 - Math.random(), vida: 9, tam: 0.08 + Math.random() * 0.06, grav: 0, caja: et < 4 }); }
     const racha = e.racha || 0;
     aura.visible = racha >= 2; aura.rotation.z = t / 200; aura.position.y = 0.6 + Math.sin(t / 150) * 0.25; aura.material.color.set(racha >= 3 ? '#ff6a3d' : '#ffd23f');
     luzYo.intensity = racha >= 2 ? 1.5 : 0;
@@ -284,5 +287,5 @@ export function crearEscena(canvas) {
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
     renderer.render(scene, camera);
   }
-  return { colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }
