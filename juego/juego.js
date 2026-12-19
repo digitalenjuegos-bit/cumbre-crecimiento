@@ -285,8 +285,8 @@ function aterrizar(i, top) {
   if (cayo > 3.6) { if (E3) E3.cara('triste', 1.5); st.caidas++; sonar.caida(); if (E3) { E3.texto(yo.x, yo.y, '−' + Math.round(cayo) + ' m', 'mal'); E3.sacudir(0.9); } avisar('¡Caíste ' + Math.round(cayo) + ' m! Mira bien antes de saltar.'); }
   if (p.tipo === 'fragil' && !(p.temblorT > 0)) p.temblorT = Math.max(0.4, 0.7 - etapaDe(i) * 0.04);
   if ((p.tipo === 'piso' || p.control) && i > st.piso) {
-    st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); if (p.control) E3.texto(yo.x, yo.y + 1, '¡Punto de control!'); } sonar.bandera();
-    if (i < plats.length - 1) avisar(p.control ? '🟢 Punto de control: si caes, vuelves aquí.' : '🚩 Bandera: si caes, vuelves a esta nube.');
+    st.piso = i; if (E3) { E3.confeti(xDe(i) + (p.control ? 0 : p.w / 2 - 0.4), yo.y + 1.6, p.control ? 30 : 50); E3.sacudir(0.3); } sonar.bandera();
+    if (i < plats.length - 1) { const g = $('ccGuardado'); g.classList.remove('show'); void g.offsetWidth; g.classList.add('show'); }
   }
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }

@@ -99,3 +99,10 @@ body.tactil .cc-responder small { display: none; }
 .cc-traje { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #23243a; cursor: pointer; box-shadow: 0 3px 0 #23243a; transition: transform .15s; }
 .cc-traje:hover { transform: translateY(-2px) scale(1.06); }
 .cc-traje.sel { outline: 4px solid #fff; transform: scale(1.15); }
+
+.cc-guardado { position: absolute; top: 18%; left: 50%; transform: translate(-50%, -50%) scale(.7); opacity: 0; pointer-events: none; z-index: 7; text-align: center;
+  background: #2fb565; border: 3px solid #fff; border-radius: 18px; padding: 10px 22px; box-shadow: 0 6px 0 #1d7a43, 0 12px 24px rgba(0,0,0,.3); }
+.cc-guardado b { display: block; white-space: nowrap; font: 900 clamp(20px, 4.5vw, 34px) var(--ev-fuente); color: #fff; letter-spacing: 1px; }
+.cc-guardado small { display: block; margin-top: 2px; font: 800 14px var(--ev-fuente); color: #eafff1; }
+.cc-guardado.show { animation: ccGuardado 2.2s ease-out forwards; }
+@keyframes ccGuardado { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
