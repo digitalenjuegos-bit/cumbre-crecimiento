@@ -31,7 +31,7 @@ export const PERSONAJES = [
     m: { aire: 1.55, energiaIni: -4 }, barras: { salto: 3, velocidad: 4, energia: 2, caida: 3 } },
   { id: 'rebote', nombre: 'Rebote', lema: 'Ama los trampolines.', bueno: 'Los trampolines lo lanzan más alto', malo: 'Salta un poco más bajo',
     color: '#9ad94f', gorra: '#8e5bd6', forma: [1, 0.97, 1], rasgo: 'resortes',
-    m: { resorte: 1.22, salto: 0.96 }, barras: { salto: 3, velocidad: 3, energia: 3, caida: 3 } }
+    m: { resorte: 1.22, salto: 0.96 }, barras: { salto: 2, velocidad: 3, energia: 3, caida: 3 } }
 ];
 
 const BASE = { salto: 1, doble: 1, vmax: 1, frenado: 1, aire: 1, caida: 1, vterm: 20, energiaIni: 0, ahorro: 0, dobleCosto: 1, iman: 0, empuje: 1, paracaidas: 2, resorte: 1 };

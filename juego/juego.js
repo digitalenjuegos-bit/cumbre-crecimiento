@@ -77,7 +77,7 @@ const ICONO = { chanchito: '🐷', orejas: '🐰', rayo: '⚡', aletas: '🍃', 
 const avatar = (span, d) => { span.style.setProperty('--c', d.color); span.style.setProperty('--g', d.gorra); span.dataset.ico = ICONO[d.rasgo] || ''; };
 function ponerPersonaje(id) {
   const d = personaje(id); localStorage.setItem(LS + 'pj', d.id); if (E3) E3.personaje(d);
-  avatar($('ccPjAvatar'), d); $('ccPjNombre').textContent = d.nombre; $('ccPjLema').textContent = '✔ ' + d.bueno + ' · ✖ ' + d.malo;
+  avatar($('ccPjAvatar'), d); $('ccPjNombre').textContent = d.nombre; $('ccPjLema').textContent = d.lema;
   document.querySelectorAll('.cc-pj').forEach(b => b.classList.toggle('sel', b.dataset.id === d.id));
 }
 const BARRAS = [['salto', 'Salto'], ['velocidad', 'Velocidad'], ['energia', 'Energía'], ['caida', 'Caída']];
@@ -86,7 +86,7 @@ PERSONAJES.forEach(d => {
   const av = el('span', 'cc-avatar'); avatar(av, d);
   const barras = el('div', 'cc-pj-barras');
   BARRAS.forEach(([k, txt]) => { const f = el('div', 'cc-barra'); f.append(el('span', null, txt)); const v = el('i'); v.style.setProperty('--v', d.barras[k] / 5); f.append(v); barras.append(f); });
-  b.append(av, el('b', 'cc-pj-nombre', d.nombre), el('small', 'cc-pj-lema', d.lema), el('span', 'cc-pj-bien', '✔ ' + d.bueno), el('span', 'cc-pj-mal', '✖ ' + d.malo), barras);
+  b.append(av, el('b', 'cc-pj-nombre', d.nombre), el('small', 'cc-pj-lema', d.lema), barras);
   b.addEventListener('click', () => { ponerPersonaje(d.id); sonar.energia(); });
   $('ccPjGrid').append(b);
 });
@@ -458,7 +458,8 @@ async function finalizar() {
   guardar(); terminado = true;
   const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
-  sesion.mostrarResumen($('final'), res);
+  const sg = Math.round(st.tiempoMs / 1000);
+  sesion.mostrarResumen($('final'), res, { extras: [['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
   const big = $('final').querySelector('.ev-big');
   if (big) big.insertAdjacentElement('afterend', el('p', 'cc-res', 'Altura máxima: ' + Math.round(st.alturaMax) + ' m' + (st.cumbre ? ' (¡cumbre!)' : '') + ' · Caídas: ' + st.caidas + ' · Etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre));
