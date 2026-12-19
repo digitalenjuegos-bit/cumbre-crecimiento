@@ -25,22 +25,26 @@ const etapaDe = i => Math.min(ETAPAS.length - 1, Math.floor(i * ETAPAS.length / 
 const NOMBRES_FORMA = Object.keys(FORMAS);
 function generar(numPlat) {
   P = numPlat; const r = azar(2026); plats = [{ x: 0, y: 0, w: BORDE * 2, tipo: 'piso', forma: 'suelo' }]; orbes = [];
-  let x = BORDE - 3, y = 0;   /* la ruta sale desde el borde derecho del suelo */
+  let x = BORDE - 3, y = 0, dir = 1;   /* la ruta sale desde el borde derecho del suelo y cambia de sentido */
   for (let i = 1; i <= P; i++) {
     const et = etapaDe(i), piso = i % 10 === 0 || i === P;
-    /* Ruta de lado: cada plataforma está más a la derecha y un poco más arriba */
-    y += 1.0 + r() * 1.5 + et * 0.04;
-    if (piso) { x += 3 + 2.6 + r() * 1.5; plats.push({ x, y, w: 6, tipo: 'piso', forma: 'nube', bandera: true, final: i === P }); x += 3; continue; }
+    /* Ruta de lado en zigzag: avanza hacia un lado y cambia de sentido en cada bandera (y a veces antes) */
+    const escalon = i > 2 && r() < 0.2;   /* a veces, un escalón alto y corto en lugar de un hueco largo */
+    y += escalon ? 2.3 + r() * 0.7 : 1.0 + r() * 1.5 + et * 0.04;
+    if (piso) { x += dir * (3 + 2.6 + r() * 1.5); plats.push({ x, y, w: 6, tipo: 'piso', forma: 'nube', bandera: true, final: i === P }); x += dir * 3; dir = -dir; continue; }
+    if (et >= 1 && i % 10 > 2 && i % 10 < 8 && r() < 0.07 + et * 0.02) dir = -dir;
     const forma = NOMBRES_FORMA[Math.floor(r() * NOMBRES_FORMA.length)];
     const w = Math.max(1.1, FORMAS[forma] - et * 0.11);   /* más angostas arriba */
-    x += w / 2 + 2.6 + r() * 2.2 + et * 0.1;   /* hueco entre plataformas, más largo en las etapas altas */
+    x += dir * (w / 2 + (escalon ? 0.7 + r() * 0.6 : 2.6 + r() * 2.2 + et * 0.1));   /* hueco entre plataformas, más largo en las etapas altas */
     const pf = et >= 2 ? 0.16 + et * 0.025 : 0, pm = et >= 1 ? 0.22 + et * 0.03 : 0;   /* frágiles desde la etapa 3, móviles desde la 2, cada vez más */
-    const q = r(), tipo = q < pf ? 'fragil' : q < pf + pm ? 'movil' : et >= 1 && q >= 0.93 ? 'resorte' : 'normal';
+    const pe = et >= 3 ? 0.1 + (et - 3) * 0.04 : 0;   /* elevadores (suben y bajan) desde la etapa 4 */
+    const q = r(), tipo = q < pf ? 'fragil' : q < pf + pm ? 'movil' : q < pf + pm + pe ? 'elevador' : et >= 1 && q >= 0.93 ? 'resorte' : 'normal';
     const p = { x, y, w: tipo === 'resorte' ? 1.6 : w, tipo, forma: tipo === 'resorte' ? 'resorte' : forma };
+    if (tipo === 'elevador') { p.ampY = 0.7 + r() * 0.5 + et * 0.06; p.vel = 0.9 + r() * 0.5 + et * 0.08; p.fase = r() * 6; }
     if (tipo === 'movil') { p.amp = Math.min(0.8 + et * 0.08, 1.2); p.vel = 0.9 + r() * 0.7 + et * 0.12; p.fase = r() * 6; if (p.amp < 0.4) p.tipo = 'normal'; }
     plats.push(p);
     if (i % 4 === 2) orbes.push({ i: orbes.length, plat: i, x, y: y + 0.9, tomado: false });
-    x += p.w / 2;
+    x += dir * p.w / 2;
   }
 }
 
@@ -184,12 +188,31 @@ $('ccPausa').addEventListener('click', alternarPausa);
 
 /* ══════════ Simulación ══════════ */
 let quietoSinEnergia = 0, guardarT = 0;
-const topeDe = i => plats[i].y - (plats[i].caidaY || 0);
+/* Objetos que caen desde la etapa 3: más seguidos en cada etapa; un aviso rojo marca dónde caerán */
+let caidas = [], caidaT = 4, caidaId = 0;
+const adelante = () => { const n = plats[Math.min(plats.length - 1, yo.plat + 1)]; return (n.xAhora ?? n.x) >= yo.x ? 1 : -1; };
+function peligros(dt) {
+  const et = etapaDe(Math.max(1, yo.plat));
+  if (et >= 2 && !st.cumbre) { caidaT -= dt; if (caidaT <= 0) { caidaT = Math.max(1.5, 5.2 - et * 0.5) * (0.7 + Math.random() * 0.6);
+    caidas.push({ id: caidaId++, x: yo.x + adelante() * (0.5 + Math.random() * 3.5), y: yo.y + 9, vy: 0, aviso: 0.9, tipo: Math.floor(Math.random() * 3) }); } }
+  caidas.forEach(o => {
+    if (o.aviso > 0) { o.aviso -= dt; return; }
+    o.vy = Math.max(-16, o.vy - 20 * dt); o.y += o.vy * dt;
+    if (Math.abs(o.x - yo.x) < 0.65 && Math.abs(o.y - (yo.y + 0.55)) < 0.75) {   /* golpe: empuja al escalador y lo hace caer */
+      o.fuera = true; st.golpes = (st.golpes || 0) + 1; yo.vx = (yo.x >= o.x ? 1 : -1) * 7; yo.vy = 3.5; yo.enSuelo = false; yo.despegue = yo.y;
+      sonar.crujir(); if (E3) { E3.cara('triste', 1.2); E3.chispear(o.x, o.y, '#ff6b5e', 16, 1.2); E3.texto(yo.x, yo.y + 1, '¡Golpe!', 'mal'); E3.sacudir(0.6); }
+    }
+    if (o.y < yo.y - 16) o.fuera = true;
+  });
+  caidas = caidas.filter(o => !o.fuera);
+}
+const topeDe = i => (plats[i].yAhora ?? plats[i].y) - (plats[i].caidaY || 0);
 const xDe = i => plats[i].xAhora ?? plats[i].x;
 function paso(dt) {
-  tSim += dt; st.tiempoMs += dt * 1000;
+  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt);
   /* Plataformas móviles y frágiles */
   plats.forEach(p => {
+    if (p.tipo === 'elevador') p.yAhora = p.y + Math.sin(tSim * p.vel + p.fase) * p.ampY;
     if (p.tipo === 'movil') { const nx = p.x + Math.sin(tSim * p.vel + p.fase) * p.amp; p.dx = nx - (p.xAhora ?? nx); p.xAhora = nx; }
     if (p.tipo === 'fragil') {
       if (p.temblorT > 0) { p.temblorT -= dt; p.temblor = true; if (p.temblorT <= 0) { p.temblor = false; p.cae = true; p.caidaY = 0; sonar.crujir(); if (E3) E3.chispear(xDe(plats.indexOf(p)), p.y - 0.3, '#a8743f', 12); } }
@@ -217,7 +240,7 @@ function paso(dt) {
   }
   /* Encima de una plataforma móvil, el escalador viaja con ella */
   if (yo.enSuelo && plats[yo.plat] && plats[yo.plat].dx) yo.x += plats[yo.plat].dx;
-  yo.x = Math.max(-BORDE, yo.x + yo.vx * dt);   /* solo hay pared a la izquierda del inicio */
+  yo.x += yo.vx * dt;
   if (yo.enSuelo) {
     const p = plats[yo.plat];
     if (!p || p.oculta || p.cae || Math.abs(yo.x - xDe(yo.plat)) > p.w / 2 + 0.22) { yo.enSuelo = false; yo.despegue = yo.y; }
@@ -228,7 +251,7 @@ function paso(dt) {
     if (yo.vy <= 0) {
       let mejor = -1, mejorY = -Infinity;
       plats.forEach((p, i) => { if (p.oculta || p.cae) return; const top = topeDe(i);
-        if (yAntes >= top - 0.02 && yo.y <= top && Math.abs(yo.x - xDe(i)) <= p.w / 2 + 0.22 && top > mejorY) { mejor = i; mejorY = top; } });
+        if (yAntes >= top - (p.tipo === 'elevador' ? 0.25 : 0.02) && yo.y <= top && Math.abs(yo.x - xDe(i)) <= p.w / 2 + 0.22 && top > mejorY) { mejor = i; mejorY = top; } });
       if (mejor >= 0) aterrizar(mejor, mejorY);
       /* Red de seguridad: si cae por debajo de la última nube con bandera, vuelve a ella */
       else if (yo.y < plats[st.piso].y - 4) { yo.x = plats[st.piso].x; aterrizar(st.piso, plats[st.piso].y); }
@@ -303,7 +326,7 @@ function cuadro(now) {
     while (acum >= PASO && n < 8) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
   } else acum = 0;
-  if (E3) E3.render({ yo, plats, orbes, etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), mejor: st.alturaMax }, now);
+  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), mejor: st.alturaMax }, now);
   musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)));
   if (corriendo) requestAnimationFrame(cuadro);
 }
@@ -315,4 +338,4 @@ if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) +
 else { avisar('Empiezas con 8 ⚡. Pulsa RESPONDER para ganar más energía.', 4000); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__cc = { E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { get caidas() { return caidas; }, peligros, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

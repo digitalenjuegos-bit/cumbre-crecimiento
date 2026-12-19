@@ -133,11 +133,23 @@ export function crearEscena(canvas) {
       g.add(pieza(G.caja, M('#c9ced8'), [0, -1.95, 0], [w * 0.9, 0.35, 1.2], 0.05));
     }
     if (p.tipo === 'fragil') g.traverse(o => { if (o.isMesh && o.material !== TINTA) { o.material = o.material.clone(); o.material.color.offsetHSL(0, -0.25, -0.1); } });
+    if (p.tipo === 'elevador') { [-1, 1].forEach(s => { const c = pieza(G.cono, M('#ffe14a'), [w / 2 + 0.3, s * 0.35 - 0.15, 0], [0.15, 0.26, 0.15], 0.03); if (s < 0) c.rotation.z = Math.PI; g.add(c); }); }
     if (p.tipo === 'movil') { const fl = new THREE.Group(); [-1, 1].forEach(s => { const c = pieza(G.cono, M('#ffffff'), [s * (w / 2 + 0.35), -0.2, 0], [0.16, 0.3, 0.16], 0.03); c.rotation.z = -s * Math.PI / 2; fl.add(c); }); g.add(fl); }
     return g;
   }
 
   let mallas = [];
+  /* Objetos que caen: saco de impuestos, caja de deuda o ancla de precios, con un rayo rojo de aviso */
+  const grupoCaidas = new THREE.Group(); scene.add(grupoCaidas); const mallasCaida = new Map();
+  const matAviso = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.25, depthWrite: false });
+  function mallaCaida(tipo) {
+    const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
+    if (tipo === 0) { cuerpo.add(pieza(G.esfera, M('#b8875a'), [0, 0, 0], [0.42, 0.38, 0.42])); cuerpo.add(pieza(G.cil, M('#7a5232'), [0, 0.38, 0], [0.12, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.caja, M('#3a2a1a'), [0, 0, 0.4], [0.24, 0.05, 0.02], 0)); }
+    else if (tipo === 1) { cuerpo.add(pieza(G.caja, M('#d9534f'), [0, 0, 0], [0.7, 0.6, 0.6])); cuerpo.add(pieza(G.caja, M('#ffffff'), [0, 0, 0.31], [0.4, 0.08, 0.01], 0)); }
+    else { cuerpo.add(pieza(G.cil, M('#6b7a8f'), [0, 0, 0], [0.1, 0.7, 0.1], 0.03)); cuerpo.add(pieza(G.caja, M('#6b7a8f'), [0, -0.3, 0], [0.7, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.esfera, M('#6b7a8f'), [0, 0.38, 0], [0.14], 0.03)); }
+    const rayo = new THREE.Mesh(G.caja, matAviso); rayo.scale.set(0.9, 14, 0.05); g.add(rayo); g.userData = { cuerpo, rayo };
+    grupoCaidas.add(g); return g;
+  }
   /* Escenas de fondo de cada etapa (sin contorno, para que pesen poco) */
   const anim = [];   /* partes que se mueven: aspas, humo, llamas */
   const B = (geo, c, pos, esc, extra) => pieza(geo, M(c, extra), pos, esc, 0);
@@ -284,7 +296,7 @@ export function crearEscena(canvas) {
     const dBase = e.portada ? Math.max(12, 6.2 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * 0.85
       : Math.max(14, 6.8 / (Math.tan(22.5 * Math.PI / 180) * camera.aspect)) * ZOOM[zoom];
     cam.d += ((dBase + (cayendo ? 3 : 0)) - cam.d) * Math.min(1, dt * 3);
-    cam.x += ((e.portada ? 0 : s.x + 2.2 + s.vx * 0.25) - cam.x) * Math.min(1, dt * 4);
+    cam.x += ((e.portada ? 0 : s.x + (e.ade || 1) * 2.2 + s.vx * 0.25) - cam.x) * Math.min(1, dt * 4);
     cam.y += ((s.y + (e.portada ? (camera.aspect < 0.75 ? 5.6 : 3.4) : 1.8 + zoom * 0.6) + (cayendo ? -1 : 0)) - cam.y) * Math.min(1, dt * (cayendo ? 8 : 5));
     sacudida = Math.max(0, sacudida - dt * 2.5);
     const sh = sacudida * sacudida * 0.6;
@@ -306,7 +318,7 @@ export function crearEscena(canvas) {
 
     /* Plataformas */
     (e.plats || []).forEach((p, i) => { const m = mallas[i]; if (!m) return;
-      const py = p.y - (p.caidaY || 0); m.visible = !p.oculta && Math.abs(py - cam.y) < 22;
+      const py = (p.yAhora ?? p.y) - (p.caidaY || 0); m.visible = !p.oculta && Math.abs(py - cam.y) < 22;
       if (!m.visible) return;
       m.position.set(p.xAhora ?? p.x, py, 0);
       m.rotation.z = p.temblor ? Math.sin(t / 22) * 0.05 : (p.cae ? p.caidaY * 0.08 : 0);
@@ -315,6 +327,13 @@ export function crearEscena(canvas) {
       if (m.userData.muelle) m.userData.muelle.scale.y = 0.6 * (1 - (p.rebote || 0) * 0.6);
       if (m.userData.farol) m.userData.farol.rotation.z = Math.sin(t / 700 + i) * 0.2;
     });
+
+    /* Objetos que caen */
+    const vivos = new Set();
+    (e.caidas || []).forEach(o => { vivos.add(o.id); let g = mallasCaida.get(o.id); if (!g) { g = mallaCaida(o.tipo); mallasCaida.set(o.id, g); }
+      g.position.set(o.x, o.y, 0.1); g.userData.cuerpo.rotation.z = o.aviso > 0 ? 0 : t / 180;
+      g.userData.rayo.visible = o.aviso > 0; g.userData.rayo.position.y = -7; matAviso.opacity = 0.18 + Math.abs(Math.sin(t / 90)) * 0.25; });
+    mallasCaida.forEach((g, id) => { if (!vivos.has(id)) { grupoCaidas.remove(g); mallasCaida.delete(id); } });
 
     /* Escalador: estirar y aplastar, carrera, brazos, mirada */
     yo.position.set(s.x, s.y, 0.15);
