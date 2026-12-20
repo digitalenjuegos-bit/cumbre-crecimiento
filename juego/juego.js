@@ -109,7 +109,7 @@ $('ccComoCerrar').addEventListener('click', () => { $('ccComoCapa').hidden = tru
 let pausado = false;
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
-  reglasExtra: 'Cada salto gasta 1 ⚡ de energía. Para recargar, responde preguntas: si aciertas ganas mucha energía y si fallas, poca. Escala la torre lo más alto que puedas; si caes, vuelves a la última nube con bandera.',
+  reglasExtra: 'Cada salto gasta 1 ⚡ de energía. Para recargar, responde preguntas: si aciertas ganas mucha energía y si fallas, poca. Escala la torre lo más alto que puedas; si caes, vuelves a la última nube con bandera. Tu nota depende solo de tus aciertos: demorarte en responder no te quita puntos. Tu rapidez al acertar solo cuenta para el ranking.',
   alAbrirDocente: () => { pausado = true; },
   alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
 });
@@ -137,6 +137,13 @@ if (E3) E3.personaje(personaje(st.personaje));
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
 let cerrada = false, terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
+/* ══════════ Velocidad de respuesta (solo para el ranking, nunca para la nota) ══════════
+   Corre desde que aparece la pregunta hasta que elige, con la hora del equipo: no se detiene al recargar ni al
+   cambiar de pestaña. Solo suman los aciertos, para que marcar al azar no dé ventaja, y cada uno como mucho 90 s. */
+const LIMITE_RESP = 90000;
+if (sesion.estadoGuardado && respondidas.size && sesion.estadoGuardado.respMs === undefined) st.respMs = null;   /* partida empezada antes de existir este dato: no se puede comparar */
+else if (st.respMs === undefined) st.respMs = 0;
+const tardo = () => Math.max(0, Math.min(LIMITE_RESP, Date.now() - st.abre.t));
 const guardar = () => { if (terminado) return; st.x = +yo.x.toFixed(2); st.y = +yo.y.toFixed(2); sesion.guardarEstado(st); };
 
 /* ══════════ HUD ══════════ */
@@ -145,7 +152,7 @@ plats.forEach((p, i) => { if (p.tipo === 'piso' && i > 0 && i < plats.length - 1
 function hud() {
   $('ccEnergia').textContent = st.energia; $('ccEnergia').parentElement.classList.toggle('vacia', st.energia === 0);
   $('ccAltura').textContent = Math.round(yo.y) + ' m';
-  const sg = Math.floor(st.tiempoMs / 1000); $('ccTiempo').textContent = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
+  const sg = Math.floor((st.respMs || 0) / 1000); $('ccTiempo').textContent = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   $('ccPreg').textContent = respondidas.size + ' / ' + N;
   $('ccParaca').textContent = st.paracaidas; $('ccParaca').parentElement.classList.toggle('vacia', st.paracaidas === 0);
   $('ccEtapa').textContent = 'Etapa ' + (etapaDe(Math.max(1, yo.plat)) + 1) + ' · ' + ETAPAS[etapaDe(Math.max(1, yo.plat))].nombre;
@@ -163,7 +170,7 @@ function pulso() { const e = $('ccEnergia').parentElement; e.classList.remove('p
 const capa = $('ccCapa'), card = $('ccCard');
 const abierta = () => !capa.hidden;
 let botonesOp = null, botonSeguir = null;
-let preguntaPendiente = false, sueloT = 0;
+let preguntaPendiente = false, sueloT = 0, relojH = 0;
 function abrirPregunta() {
   if (abierta() || terminado || enCuenta || cerrada) return;
   const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return;
@@ -173,12 +180,17 @@ function abrirPregunta() {
   card.textContent = ''; botonSeguir = null;
   const ops = el('div', 'cc-ops');
   botonesOp = p.options.map((o, i) => { const b = el('button', 'cc-op', 'ABCD'[i] + '.  ' + o); b.type = 'button'; b.addEventListener('click', () => responder(p, i)); ops.append(b); return b; });
-  card.append(el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'cc-q', p.q), ops);
+  const reloj = el('span', 'cc-reloj'), ver = () => { const s = Math.floor(tardo() / 1000); reloj.textContent = '⏱ ' + s + ' s' + (s >= LIMITE_RESP / 1000 ? ' (máximo)' : ''); };
+  if (!st.abre || st.abre.pos !== p.pos || st.abre.t > Date.now()) { st.abre = { pos: p.pos, t: Date.now() }; guardar(); }
+  ver(); clearInterval(relojH); relojH = setInterval(ver, 250);
+  card.append(reloj, el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'cc-q', p.q), ops);
   capa.hidden = false; teclas.clear();
 }
 function responder(p, i) {
   if (cerrada || respondidas.has(p.pos)) return;
+  const ms = tardo(); clearInterval(relojH); st.abre = null;
   const r = sesion.responder(p.pos, i); respondidas.add(p.pos);
+  if (r.ok && st.respMs !== null) st.respMs += ms;
   st.racha = r.ok ? st.racha + 1 : 0; if (E3) E3.cara(r.ok ? 'feliz' : 'triste', 2);
   if (r.ok && st.racha % 3 === 0) ponerRegalo();
   const extraRacha = st.racha >= 2 ? Math.min(3, st.racha - 1) : 0;
@@ -501,6 +513,7 @@ function iniciarSala() {
   sala.alCerrarse(() => {
     if (terminado) return;
     if (respondidas.size >= N) { capa.hidden = true; finalizar(); return; }
+    clearInterval(relojH); st.abre = null;   /* lo interrumpió el docente: al volver, la pregunta empieza de cero */
     guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
     avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.');
   });
@@ -523,12 +536,12 @@ async function finalizar() {
   PF.guardar(sesion.estudiante, perfil, sesion.prueba);   /* antes de enviar la nota, por si se cierra la pestaña */
   guardar(); terminado = true;
   const salaTermina = sala ? sala.terminar() : null;   /* en paralelo: no demora ni condiciona la nota */
-  const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
+  const res = await sesion.terminar({ metricas: { ...(st.respMs === null ? {} : { respuesta: Math.round(st.respMs) }), altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   const sg = Math.round(st.tiempoMs / 1000);
-  const tSg = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
+  const rs = Math.round((st.respMs || 0) / 1000), tResp = Math.floor(rs / 60) + ':' + String(rs % 60).padStart(2, '0');
   sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
-    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
+    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], [st.respMs === null ? '—' : tResp, 'Tiempo de respuesta'], [st.caidas, 'Caídas']], extras: [['Tiempo de respuesta (aciertos)', st.respMs === null ? '—' : tResp], ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
   if (salaTermina) salaTermina.then(s => tarjetaSala(salaFin || s)).catch(() => {});
 }

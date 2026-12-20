@@ -19,8 +19,8 @@ export const JUEGO = {
   palabraJugadores: 'escaladores',
   /* Desempate después de los aciertos ocultos: mayor altura alcanzada, luego menos caídas */
   metricas: [
+    { clave: 'respuesta', etiqueta: 'Tiempo de respuesta', formato: 'tiempo', orden: 'asc' },   /* solo de los aciertos; nunca toca la nota */
     { clave: 'altura', etiqueta: 'Altura máxima (m)', formato: 'numero', orden: 'desc' },
-    { clave: 'tiempo', etiqueta: 'Tiempo', formato: 'tiempo', orden: 'asc' },
     { clave: 'caidas', etiqueta: 'Caídas', formato: 'numero', orden: 'asc' }
   ],
   ajustesExtra: [
