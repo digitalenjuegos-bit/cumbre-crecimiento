@@ -30,7 +30,7 @@ export function iniciarSalaDocente({ color } = {}) {
     }
     if (e === 'jugando' || e === 'fin') {
       const llegaron = js.filter(j => j.llegada > 0).length;
-      $('sResumen').textContent = js.length + ' ' + PLURAL + (llegaron ? ' · ' + llegaron + (llegaron === 1 ? ' llegó' : ' llegaron') + ' a la meta' : '') + (e === 'fin' ? ' · RESULTADO FINAL' : '');
+      $('sResumen').textContent = js.length + ' ' + (js.length === 1 ? JUEGO.palabraJugador || 'jugador' : PLURAL) + (llegaron ? ' · ' + llegaron + (llegaron === 1 ? ' llegó' : ' llegaron') + ' a la meta' : '') + (e === 'fin' ? ' · RESULTADO FINAL · pueden seguir respondiendo hasta que cierres la sala' : '');
       $('sPodio').hidden = e !== 'fin';
       if (e === 'fin') $('sPodio').innerHTML = js.slice(0, 3).map((j, i) => '<div class="p' + (i + 1) + '"><i style="--c:' + tono(j) + '"></i><b>' + esc(j.nombre) + '</b><span>' + (['🥇', '🥈', '🥉'][j.pos - 1] || j.pos) + '</span></div>').join('');
       $('sTabla').innerHTML = js.map(j => '<li class="' + (j.pos <= 3 ? 'top' + j.pos : '') + (j.activo ? '' : ' off') + '"><span>' + j.pos + '</span><i style="--c:' + tono(j) + '"></i><b>' + esc(j.nombre) + '</b><em>' +

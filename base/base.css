@@ -197,6 +197,7 @@ body.ev-live { background: #0d1b4a; color: #fff; }
 .ev-estado-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ══════════ Sala en línea ══════════ */
+.sala-cerrada { z-index: 93; } .sala-cerrada .ev-card { text-align: center; } .sala-cerrada .ev-row { justify-content: center; }
 .sala-espera { z-index: 80; } .sala-espera .ev-card { text-align: center; }
 .sala-n { font: 900 24px var(--ev-fuente); margin: 8px 0; }
 .sala-lista { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 40vh; overflow: auto; }

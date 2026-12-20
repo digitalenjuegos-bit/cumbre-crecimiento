@@ -98,7 +98,7 @@ export async function entrarSala({ sesion, personaje = '' }) {
     : { id: 'j' + L.hashStr(Store.studentKey({ course: e.curso, student_lastname: e.apellido, student_name: e.nombre })), nombre: L.shortName({ student_name: e.nombre, student_lastname: e.apellido }), curso: e.curso };
   const id = viva.id, lector = crearLector(), latido = crearVigia(SIN_DOCENTE);
   const anterior = decodificar((viva.p || {})[yo.id]);          /* al recargar la página sigue donde iba */
-  let seq = Date.now() % 100000, fuera = false, ultima = null, oyentes = [], leerPos = null, ultimoTxt = '', ultimoEnvio = 0, enVuelo = null;
+  let seq = Date.now() % 100000, fuera = false, ultima = null, oyentes = [], leerPos = null, ultimoTxt = '', ultimoEnvio = 0, enVuelo = null, acabada = false, alCerrar = null;
   const pos = () => (leerPos && leerPos()) || anterior || { lugar: 0, dx: 0, dy: 0, puntos: 0, prog: 0, llegada: 0 };
   const presentarse = () => conLimite(Store.saveSalaQuien(yo.id, codificarQuien(Object.assign({ personaje }, yo))));
   const enviar = (extra) => { const m = Object.assign({}, pos(), extra); ultimoTxt = codificar(m, 0); ultimoEnvio = Date.now(); return conLimite(Store.saveSalaPos(yo.id, codificar(m, ++seq))); };
@@ -116,11 +116,12 @@ export async function entrarSala({ sesion, personaje = '' }) {
   let salida = false;
   if (viva.estado === 'espera') {
     const r = await salaDeEspera();
+    if (r === 'cerrada') { avisoCerrada('Tu docente cerró la sala antes de empezar. No perdiste ningún intento.'); return new Promise(() => {}); }
     if (r === 'solo') { fuera = true; Store.deleteSalaJugador(yo.id).catch(() => {}); return null; }
     salida = r === 'salida';
   }
-  /* Lista de espera: nunca deja a nadie atrapado. Se sale si la sala se cierra, si la página del docente
-     deja de dar señal o si no hay internet; y pasado un rato aparece el botón para jugar sin sala. */
+  /* Lista de espera: nunca deja a nadie atrapado. Si el docente cierra la sala, se avisa y se vuelve al
+     inicio; si su página deja de dar señal o no hay internet, se juega sin sala; y pasado un rato aparece el botón para jugar sin sala. */
   function salaDeEspera() {
     return new Promise(listo => {
       const ov = document.createElement('div'); ov.className = 'ev-overlay sala-espera'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
@@ -136,7 +137,7 @@ export async function entrarSala({ sesion, personaje = '' }) {
         while (!fin) {
           try {
             const es = await mirar(); if (fin) return;
-            if (!es || ultima.estado === 'fin') return cerrar('solo');
+            if (!es || ultima.estado === 'fin') return cerrar('cerrada');
             if (ultima.estado === 'jugando') return cerrar('salida');
             fallos = 0; bien = Date.now();
             if (ultima.latido !== latidoVal) { latidoVal = ultima.latido; latidoT = Date.now(); }
@@ -163,11 +164,13 @@ export async function entrarSala({ sesion, personaje = '' }) {
       await dormir(espera); if (fuera) return;
       if (document.hidden) continue;                       /* la pestaña oculta también pausa el juego */
       try {
-        if (leerPos && (codificar(pos(), 0) !== ultimoTxt || Date.now() - ultimoEnvio > 15000)) { enVuelo = enviar(); await enVuelo; enVuelo = null; }
+        if (!acabada && leerPos && (codificar(pos(), 0) !== ultimoTxt || Date.now() - ultimoEnvio > 15000)) { enVuelo = enviar(); await enVuelo; enVuelo = null; }
         if (fuera) return;
         const es = await mirar(); if (fuera) return;
-        if (!es) { fuera = true; ultima = null; avisar(); return; }
-        if (ultima.estado === 'fin') { fuera = true; avisar(); return; }
+        /* El docente la cerró a propósito (un fallo de internet no llega aquí: lanza error) */
+        if (!es) { fuera = true; ultima = null; avisar(); if (alCerrar) alCerrar(); return; }
+        /* Carrera terminada: posiciones congeladas; solo queda atento al cierre */
+        if (ultima.estado === 'fin') { if (!acabada) { acabada = true; avisar(); } espera = 4000; continue; }
         if (!ultima.docente) ultima = null;               /* sala olvidada: no mostrar a nadie; si revive, vuelve sola */
         espera = ultima ? CADA : 10000; avisar();
       } catch (err) { enVuelo = null; espera = Math.min(15000, espera * 1.6); }
@@ -176,14 +179,23 @@ export async function entrarSala({ sesion, personaje = '' }) {
   return {
     salida, yoId: yo.id, llegadaPrevia: anterior ? anterior.llegada : 0,
     alCambiar(f) { oyentes.push(f); if (ultima) f(ultima); },
+    alCerrarse(f) { alCerrar = f; },
     mover(f) { leerPos = f; vuelta(); },
     /* Al acabar la partida: último envío y lugar en la sala. Con límite de tiempo: no puede demorar la pantalla final */
     async terminar() {
-      if (fuera) return ultima;
+      if (fuera || acabada) { fuera = true; return ultima; }
       fuera = true;
       try { return await conLimite((async () => { if (enVuelo) await enVuelo.catch(() => {}); await enviar({ fin: true }); return (await mirar()) ? ultima : null; })(), 5000); } catch (err) { return null; }
     }
   };
+}
+
+/* Pantalla de sala cerrada. El avance ya está guardado: si vuelve a entrar, continúa donde iba */
+export function avisoCerrada(texto) {
+  const ov = document.createElement('div'); ov.className = 'ev-overlay sala-cerrada'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = '<div class="ev-card"><h2>LA SALA SE CERRÓ</h2><p></p><div class="ev-row"><button class="ev-btn azul" type="button">VOLVER AL INICIO</button></div></div>';
+  ov.querySelector('p').textContent = texto; ov.querySelector('button').addEventListener('click', () => location.reload());
+  document.body.append(ov);
 }
 
 /* 3 · 2 · 1 en cada equipo, al enterarse de la salida */

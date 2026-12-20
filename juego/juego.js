@@ -7,7 +7,7 @@
    Ranking: aciertos (ocultos), luego altura máxima, luego menos caídas.
    ══════════════════════════════════════════════════════════════════════════ */
 import { iniciarEvaluacion } from '../base/estudiante.js';
-import { entrarSala, cuentaAtras, CADA } from '../base/sala.js';
+import { entrarSala, cuentaAtras, avisoCerrada, CADA } from '../base/sala.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
 import { crearRetratos } from './retratos3d.js';
@@ -136,7 +136,7 @@ PJ = fisica(st.personaje);      /* el personaje queda fijo durante toda la parti
 if (E3) E3.personaje(personaje(st.personaje));
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
-let terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
+let cerrada = false, terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
 const guardar = () => { if (terminado) return; st.x = +yo.x.toFixed(2); st.y = +yo.y.toFixed(2); sesion.guardarEstado(st); };
 
 /* ══════════ HUD ══════════ */
@@ -165,7 +165,7 @@ const abierta = () => !capa.hidden;
 let botonesOp = null, botonSeguir = null;
 let preguntaPendiente = false, sueloT = 0;
 function abrirPregunta() {
-  if (abierta() || terminado || enCuenta) return;
+  if (abierta() || terminado || enCuenta || cerrada) return;
   const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return;
   /* Nunca en pleno salto: espera a que el escalador esté parado en una plataforma */
   if (!yo.enSuelo || sueloT < 0.2) { if (!preguntaPendiente && !yo.enSuelo) avisar('La pregunta aparecerá cuando aterrices.', 1500); preguntaPendiente = true; return; }
@@ -177,7 +177,7 @@ function abrirPregunta() {
   capa.hidden = false; teclas.clear();
 }
 function responder(p, i) {
-  if (respondidas.has(p.pos)) return;
+  if (cerrada || respondidas.has(p.pos)) return;
   const r = sesion.responder(p.pos, i); respondidas.add(p.pos);
   st.racha = r.ok ? st.racha + 1 : 0; if (E3) E3.cara(r.ok ? 'feliz' : 'triste', 2);
   if (r.ok && st.racha % 3 === 0) ponerRegalo();
@@ -204,7 +204,7 @@ function cerrarPregunta() {
 const teclas = new Set();
 const MAPA = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'saltar', KeyW: 'saltar', Space: 'saltar' };
 addEventListener('keydown', e => {
-  if (enCuenta || (e.target.closest && e.target.closest('input,select,textarea'))) return;
+  if (enCuenta || cerrada || (e.target.closest && e.target.closest('input,select,textarea'))) return;
   if (abierta()) {
     const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyA: 0, KeyB: 1, KeyC: 2, KeyD: 3 }[e.code];
     if (k != null && botonesOp && botonesOp[k] && !botonesOp[k].disabled) botonesOp[k].click();
@@ -496,6 +496,14 @@ function iniciarSala() {
   if (st.cumbre && !st.llegada && sala.llegadaPrevia) st.llegada = sala.llegadaPrevia;
   const alto = plats[plats.length - 1].y;
   sala.alCambiar(alCambiarSala);
+  /* El docente cerró la sala: se detiene el juego. Con todo respondido se registra la nota; si faltan preguntas,
+     queda guardado sin nota y sin gastar el intento */
+  sala.alCerrarse(() => {
+    if (terminado) return;
+    if (respondidas.size >= N) { capa.hidden = true; finalizar(); return; }
+    guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
+    avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.');
+  });
   sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; });
 }
 function tarjetaSala(s) {
@@ -547,7 +555,7 @@ function recompensas() {
 let ultimo = performance.now(), corriendo = true, acum = 0;
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
-  if (!pausado && !enCuenta && !document.hidden && !abierta() && !terminado) {
+  if (!pausado && !enCuenta && !cerrada && !document.hidden && !abierta() && !terminado) {
     acum += dt; let n = 0;
     while (acum >= PASO && n < 8 && !abierta()) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
