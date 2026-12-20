@@ -7,6 +7,7 @@
    Ranking: aciertos (ocultos), luego altura máxima, luego menos caídas.
    ══════════════════════════════════════════════════════════════════════════ */
 import { iniciarEvaluacion } from '../base/estudiante.js';
+import { entrarSala, cuentaAtras, CADA } from '../base/sala.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
 import { crearRetratos } from './retratos3d.js';
@@ -112,6 +113,8 @@ const sesion = await iniciarEvaluacion({
   alAbrirDocente: () => { pausado = true; },
   alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
 });
+/* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
+const sala = await entrarSala({ sesion, personaje: sesion.estadoGuardado ? sesion.estadoGuardado.personaje : sesion.ajustes.personajes === 'equilibrado' ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id });
 portada = false;
 $('portada').hidden = true; $('ccComoCapa').hidden = true; $('ccPjCapa').hidden = true;
 document.body.classList.remove('en-portada'); $('juego').hidden = false;
@@ -133,7 +136,7 @@ PJ = fisica(st.personaje);      /* el personaje queda fijo durante toda la parti
 if (E3) E3.personaje(personaje(st.personaje));
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
-let terminado = false;
+let terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
 const guardar = () => { if (terminado) return; st.x = +yo.x.toFixed(2); st.y = +yo.y.toFixed(2); sesion.guardarEstado(st); };
 
 /* ══════════ HUD ══════════ */
@@ -162,7 +165,7 @@ const abierta = () => !capa.hidden;
 let botonesOp = null, botonSeguir = null;
 let preguntaPendiente = false, sueloT = 0;
 function abrirPregunta() {
-  if (abierta() || terminado) return;
+  if (abierta() || terminado || enCuenta) return;
   const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return;
   /* Nunca en pleno salto: espera a que el escalador esté parado en una plataforma */
   if (!yo.enSuelo || sueloT < 0.2) { if (!preguntaPendiente && !yo.enSuelo) avisar('La pregunta aparecerá cuando aterrices.', 1500); preguntaPendiente = true; return; }
@@ -201,7 +204,7 @@ function cerrarPregunta() {
 const teclas = new Set();
 const MAPA = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'saltar', KeyW: 'saltar', Space: 'saltar' };
 addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  if (enCuenta || (e.target.closest && e.target.closest('input,select,textarea'))) return;
   if (abierta()) {
     const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyA: 0, KeyB: 1, KeyC: 2, KeyD: 3 }[e.code];
     if (k != null && botonesOp && botonesOp[k] && !botonesOp[k].disabled) botonesOp[k].click();
@@ -410,7 +413,7 @@ function aterrizar(i, top) {
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }
   if (i === plats.length - 1 && !st.cumbre) {
-    st.cumbre = true; sonar.cumbre(); cartel('¡CUMBRE!', 'Llegaste a lo más alto del crecimiento');
+    st.cumbre = true; if (sala && !st.llegada) st.llegada = Math.max(1, Math.round((Date.now() - st.salaIni) / 1000)); sonar.cumbre(); cartel('¡CUMBRE!', 'Llegaste a lo más alto del crecimiento');
     if (E3) for (let k = 0; k < 6; k++) setTimeout(() => { E3.confeti(yo.x + (k % 3 - 1) * 2, yo.y + 1, 70); E3.sacudir(0.4); }, k * 300);
     if (respondidas.size < N) { avisar('Responde las preguntas que faltan para cerrar tu escalada.', 4000); setTimeout(abrirPregunta, 1800); }
     else setTimeout(finalizar, 2600);
@@ -457,6 +460,52 @@ function sueloBajo() {
   return mejor;
 }
 
+/* ══════════ Sala en línea: compañeros en la montaña, puntos en el medidor y lugar ══════════
+   Cada uno se dibuja respecto a su plataforma (las móviles no van sincronizadas entre equipos).
+   Todo es adorno: no chocan, no estorban y no tocan ni la energía ni la nota. */
+const otros = new Map(); let salaFin = null;
+const posDe = m => { const i = Math.min(plats.length - 1, m.lugar); return { x: xDe(i) + m.dx, y: topeDe(i) + m.dy }; };
+function alCambiarSala(s) {
+  const caja = $('ccSala'), ahora = performance.now(), vistos = new Set();
+  const lista = s ? s.jugadores : [];
+  lista.forEach(j => {
+    if (j.id === sala.yoId || !j.activo || (j.fin && !j.llegada)) return;   /* quien ya terminó sin cumbre se retira de la montaña */
+    vistos.add(j.id); let o = otros.get(j.id);
+    if (!o) { const d = personaje(j.personaje), punto = el('u'); punto.style.background = d.color; medidor.append(punto); o = { id: j.id, nombre: j.nombre, color: d.color, gorra: d.gorra, punto, de: j, a: j, t: ahora }; otros.set(j.id, o); }
+    else if (o.a.seq !== j.seq) { o.de = o.a; o.a = j; o.t = ahora; }
+    o.punto.style.bottom = Math.min(100, j.prog * 100) + '%';
+  });
+  otros.forEach((o, k) => { if (!vistos.has(k)) { o.punto.remove(); otros.delete(k); } });
+  caja.hidden = !s || lista.length < 2; if (!s) return;
+  const yo = s.yo, n = lista.length;
+  $('ccSalaLugar').textContent = yo ? '👥 Vas ' + yo.pos + '.º de ' + n : '👥 ' + n + ' en la sala';
+  const ver = lista.slice(0, 3); if (yo && !ver.includes(yo)) ver.push(yo);
+  $('ccSalaLista').textContent = ''; ver.forEach(j => { const li = el('li', j === yo ? 'yo' : null); li.append(el('span', null, j.pos + '. ' + j.nombre), el('em', null, j.llegada > 0 ? '🏁' : j.puntos + ' m')); $('ccSalaLista').append(li); });
+  if (s.estado === 'fin' && !salaFin) { salaFin = s; otros.forEach(o => o.punto.remove()); otros.clear(); if (!terminado) avisar((yo ? 'La carrera terminó: quedaste ' + yo.pos + '.º de ' + n + '. ' : 'La carrera terminó. ') + 'Sigue a tu ritmo: tu nota depende de tus respuestas.', 7000); }
+}
+/* Los 12 más cercanos, moviéndose con suavidad entre un dato y el siguiente */
+function companeros(now) {
+  if (!otros.size) return null;
+  const l = []; otros.forEach(o => { const k = Math.min(1, (now - o.t) / CADA), a = posDe(o.de), b = posDe(o.a), dx = b.x - a.x, dy = b.y - a.y, lejos = Math.hypot(dx, dy);
+    const aire = k < 1 && lejos > 0.8; l.push({ id: o.id, nombre: o.nombre, color: o.color, gorra: o.gorra, x: a.x + dx * k, y: a.y + dy * k + (aire ? Math.sin(k * Math.PI) * Math.min(1.8, lejos * 0.25) : 0), dir: dx < 0 ? -1 : 1 }); });
+  return l.filter(o => Math.abs(o.y - yo.y) < 16 && Math.abs(o.x - yo.x) < 26).sort((a, b) => Math.abs(a.y - yo.y) - Math.abs(b.y - yo.y)).slice(0, 12);
+}
+function iniciarSala() {
+  if (!sala) return;
+  if (!st.salaIni || sala.salida) st.salaIni = Date.now();
+  if (st.cumbre && !st.llegada && sala.llegadaPrevia) st.llegada = sala.llegadaPrevia;
+  const alto = plats[plats.length - 1].y;
+  sala.alCambiar(alCambiarSala);
+  sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; });
+}
+function tarjetaSala(s) {
+  if (!s || !s.yo || s.jugadores.length < 2) return;
+  const t = el('div', 'ev-card cc-premios'), cerrada = s.estado === 'fin';
+  t.append(el('h3', null, '👥 La carrera de tu sala'), el('p', 'cc-premios-nuevo', (cerrada ? 'Quedaste ' : 'Por ahora vas ') + s.yo.pos + '.º de ' + s.jugadores.length + (s.yo.llegada > 0 ? ': ¡llegaste a la cumbre!' : ', con ' + s.yo.puntos + ' m.')),
+    el('p', 'cc-premios-nota', 'La carrera es solo por diversión: tu nota depende únicamente de tus respuestas.'));
+  $('final').append(t);
+}
+
 /* ══════════ Final ══════════ */
 async function finalizar() {
   if (terminado) return;
@@ -465,6 +514,7 @@ async function finalizar() {
   if (!st.metrosDados) { st.metrosAntes = perfil.metros; perfil.metros += Math.round(st.alturaMax); perfil.partidas = (perfil.partidas || 0) + 1; st.metrosDados = true; }
   PF.guardar(sesion.estudiante, perfil, sesion.prueba);   /* antes de enviar la nota, por si se cierra la pestaña */
   guardar(); terminado = true;
+  const salaTermina = sala ? sala.terminar() : null;   /* en paralelo: no demora ni condiciona la nota */
   const res = await sesion.terminar({ metricas: { altura: Math.round(st.alturaMax), tiempo: Math.round(st.tiempoMs), caidas: st.caidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   const sg = Math.round(st.tiempoMs / 1000);
@@ -472,6 +522,7 @@ async function finalizar() {
   sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
     datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
+  if (salaTermina) salaTermina.then(s => tarjetaSala(salaFin || s)).catch(() => {});
 }
 
 /* Recompensas: los metros de esta escalada se suman al perfil (una sola vez) y desbloquean accesorios */
@@ -496,21 +547,23 @@ function recompensas() {
 let ultimo = performance.now(), corriendo = true, acum = 0;
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
-  if (!pausado && !document.hidden && !abierta() && !terminado) {
+  if (!pausado && !enCuenta && !document.hidden && !abierta() && !terminado) {
     acum += dt; let n = 0;
     while (acum >= PASO && n < 8 && !abierta()) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
   } else acum = 0;
-  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax }, now);
+  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax, otros: companeros(now) }, now);
   musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)));
   if (corriendo) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); else guardar(); });
 
 /* ══════════ Arranque ══════════ */
+requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
+iniciarSala();
+if (enCuenta) { hud(); await cuentaAtras(x => (x === 'ya' ? sonar.hito : sonar.energia)()); enCuenta = false; teclas.clear(); yo.buffer = 0; st.salaIni = Date.now(); ultimo = performance.now(); }
 hud(); if (st.poder && E3) E3.poder(st.poder.tipo); hudPoder();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
 else { st.tuto = 0; tutorial(0); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
-requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__cc = { ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

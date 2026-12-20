@@ -307,6 +307,21 @@ export function crearEscena(canvas) {
   const regalo = new THREE.Group(); regalo.add(pieza(G.caja, M('#e8434f'), [0, 0, 0], [0.5, 0.45, 0.5], 0.04), pieza(G.caja, M('#ffd23f'), [0, 0, 0], [0.52, 0.47, 0.12], 0), pieza(G.caja, M('#ffd23f'), [0, 0, 0], [0.12, 0.47, 0.52], 0), pieza(G.esfera, M('#ffd23f'), [0, 0.3, 0], [0.12, 0.08, 0.12], 0.02));
   const hReg = halo('#ffd84a', 1.6, 1); regalo.add(hReg); regalo.visible = false; scene.add(regalo);
 
+  /* ── Compañeros de la sala: versión liviana del escalador (sin contorno, formas compartidas), un poco por detrás.
+     Se crean al aparecer y se reutilizan; el nombre va en HTML encima ── */
+  const otros = new Map();
+  function ponerOtros(lista, t) {
+    const vivos = new Set();
+    (lista || []).forEach(o => { vivos.add(o.id); let c = otros.get(o.id);
+      if (!c) { const g = new THREE.Group(), b = (geo, col, pos, esc) => { const m = new THREE.Mesh(geo, M(col)); m.position.set(...pos); m.scale.set(...esc); g.add(m); };
+        b(G.esferaB, o.color, [0, 0.5, 0], [0.42, 0.42, 0.42]); b(G.esferaB, o.gorra, [0, 0.8, -0.05], [0.36, 0.18, 0.36]);
+        [-1, 1].forEach(sx => { b(G.esferaB, '#ffffff', [sx * 0.15, 0.57, 0.34], [0.13, 0.16, 0.08]); b(G.esferaB, '#23243a', [sx * 0.14, 0.56, 0.41], [0.06, 0.08, 0.03]); b(G.esferaB, '#2f3a5c', [sx * 0.15, 0.08, 0.05], [0.12, 0.08, 0.16]); });
+        const d = document.createElement('div'); d.className = 'cc-otro'; d.textContent = o.nombre; d.style.borderColor = o.color; capa.append(d); scene.add(g); c = { g, d }; otros.set(o.id, c); }
+      c.g.position.set(o.x, o.y, -0.75); c.g.rotation.y = o.dir * 0.3; c.g.scale.setScalar(1.05 + Math.sin(t / 300 + o.x) * 0.015);
+      const p = aPantalla(o.x, o.y + 1.35, -0.75); c.d.style.transform = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) translate(-50%,-100%)'; });
+    otros.forEach((c, k) => { if (!vivos.has(k)) { scene.remove(c.g); c.d.remove(); otros.delete(k); } });
+  }
+
   /* Sombra redonda debajo del escalador (proyectada sobre la plataforma más cercana) */
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
   sombra.rotation.x = -Math.PI / 2; scene.add(sombra);
@@ -476,6 +491,7 @@ export function crearEscena(canvas) {
       if (a.userData.t > 0.45) { scene.remove(a); a.geometry.dispose(); a.material.dispose(); anillos.splice(k, 1); } }
     for (let k = textos.length - 1; k >= 0; k--) { const o = textos[k]; o.t += dt; const p = aPantalla(o.x, o.y + 1.2 + o.t * 1.2, 0.3);
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
+    ponerOtros(e.otros, t);
     renderer.render(scene, camera);
   }
   return { personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
