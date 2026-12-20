@@ -36,3 +36,7 @@ En la portada, el botón del personaje abre una galería con 10 escaladores prop
 
 Equilibrio medido con el robot (15 preguntas, energía justa, 60 % de aciertos, 10 partidas con distinta torpeza): altura media entre 72 % y 78 % de la torre para todos, con Chispa en 74 %; caídas medias entre 4,1 y 5,3.
 
+
+## Sala en línea
+
+Cumbre es el primer juego con la sala de la base (ver README de `base-juegos-economia`). Los compañeros se ven en la montaña (los 12 más cercanos, versión liviana en `escena3d.js`), como puntos en el medidor y en el recuadro «Vas N.º de M». Gana quien llega antes a la cumbre; si no, quien subió más alto. No chocan ni estorban, y la nota depende solo de las respuestas.

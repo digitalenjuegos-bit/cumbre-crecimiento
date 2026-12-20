@@ -34,7 +34,7 @@ export function iniciarSalaDocente({ color } = {}) {
       $('sPodio').hidden = e !== 'fin';
       if (e === 'fin') $('sPodio').innerHTML = js.slice(0, 3).map((j, i) => '<div class="p' + (i + 1) + '"><i style="--c:' + tono(j) + '"></i><b>' + esc(j.nombre) + '</b><span>' + (['🥇', '🥈', '🥉'][j.pos - 1] || j.pos) + '</span></div>').join('');
       $('sTabla').innerHTML = js.map(j => '<li class="' + (j.pos <= 3 ? 'top' + j.pos : '') + (j.activo ? '' : ' off') + '"><span>' + j.pos + '</span><i style="--c:' + tono(j) + '"></i><b>' + esc(j.nombre) + '</b><em>' +
-        (j.llegada > 0 ? '🏁 ' + Math.floor(j.llegada / 60) + ':' + String(j.llegada % 60).padStart(2, '0') : j.puntos + U) + (j.activo ? '' : ' · sin señal') + '</em></li>').join('');
+        (j.llegada > 0 ? '🏁 ' + Math.floor(j.llegada / 60) + ':' + String(j.llegada % 60).padStart(2, '0') : j.puntos + U + (j.fin ? ' ✔' : '')) + (j.activo ? '' : ' · sin señal') + '</em></li>').join('');
       subir(js);
     }
   }
@@ -54,7 +54,7 @@ export function iniciarSalaDocente({ color } = {}) {
     if (!ocupado) {
       try {
         const s = await lector.leer();
-        if (s && miId && s.id === miId && s.estado !== 'fin' && Date.now() - latidoT > 5000) { latidoT = Date.now(); Store.saveSalaCampo('latido', latidoT).catch(() => {}); }
+        if (s && miId && s.id === miId && Date.now() - latidoT > 5000) { latidoT = Date.now(); Store.saveSalaCampo('latido', latidoT).catch(() => {}); }
         if (!ocupado) { if (s) { miId = s.id; sala = s; } else { sala = null; miId = ''; } pintar(); }
         $('sRed').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-EC'); $('sRed').classList.remove('off');
       } catch (e) { $('sRed').textContent = 'Sin conexión: reintentando…'; $('sRed').classList.add('off'); }
