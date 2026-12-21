@@ -7,6 +7,8 @@
    Coordenadas en metros: x a la derecha, y hacia arriba, z hacia la cámara.
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
+import { M, G, pieza, TINTA, rampa, modelo3d, lote, hay, toonFragil, toon, MAT } from './modelos3d.js';
+import { crearEscalador } from './escalador.js';
 
 
 export const ETAPAS = [
@@ -40,30 +42,15 @@ export function crearEscena(canvas) {
   estrellasGeo.setAttribute('position', new THREE.Float32BufferAttribute(ePos, 3));
   const estrellas = new THREE.Points(estrellasGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.6, transparent: true, opacity: 0, depthWrite: false })); scene.add(estrellas);
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#7a6a9a', 0.9));
-  const sol = new THREE.DirectionalLight('#fff4dc', 1.7); sol.position.set(-5, 9, 10); scene.add(sol, sol.target);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8f86b8', 1.15));
+  const sol = new THREE.DirectionalLight('#fff8ea', 1.95); sol.position.set(-5, 9, 10); scene.add(sol, sol.target);
 
-  /* Sombreado de caricatura: 3 bandas de luz */
-  const rampa = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-  rampa.minFilter = rampa.magFilter = THREE.NearestFilter; rampa.needsUpdate = true;
-  const cacheM = new Map();
-  const M = (c, extra = {}) => { const k = c + JSON.stringify(extra); if (!cacheM.has(k)) cacheM.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: rampa, ...extra })); return cacheM.get(k); };
-  const TINTA = new THREE.MeshBasicMaterial({ color: '#23243a', side: THREE.BackSide });
-  const G = { caja: new THREE.BoxGeometry(1, 1, 1), esfera: new THREE.SphereGeometry(1, 20, 14), esferaB: new THREE.SphereGeometry(1, 10, 8),
-    cil: new THREE.CylinderGeometry(1, 1, 1, 18), cono: new THREE.ConeGeometry(1, 1, 18), octa: new THREE.OctahedronGeometry(1, 0),
-    capsula: new THREE.CapsuleGeometry(1, 1, 6, 14), toro: new THREE.TorusGeometry(1, 0.12, 8, 32), rueda: new THREE.CylinderGeometry(1, 1, 0.2, 16) };
   /* Halo de luz: un sprite con degradado que se suma al color (brillo barato) */
   const texHalo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const halos = [];
   function halo(color, tam, latido = 0) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHalo, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
     sp.scale.setScalar(tam); sp.userData = { tam, latido, f: Math.random() * 6 }; if (latido) halos.push(sp); return sp; }
-  /* Pieza con contorno: la misma forma un poco más grande, negra y vista por dentro */
-  function pieza(geo, mat, [x = 0, y = 0, z = 0] = [], [sx = 1, sy = sx, sz = sx] = [], borde = 0.06) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geo, mat); g.add(m);
-    if (borde) { const o = new THREE.Mesh(geo, TINTA); o.scale.set(1 + borde / sx, 1 + borde / sy, 1 + borde / sz); g.add(o); }
-    g.position.set(x, y, z); g.scale.set(sx, sy, sz); return g;
-  }
 
   /* ── Fondo: islas flotantes lejanas y nubes 3D ── */
   const fondo = new THREE.Group(); scene.add(fondo);
@@ -75,13 +62,35 @@ export function crearEscena(canvas) {
     isla.position.set(-40 + k * 9, k * 14 - 10, -35 - (k % 3) * 8); isla.userData.f = k; fondo.add(isla);
   }
   const nubes = [];
+  const mNube = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.3 });
   for (let k = 0; k < 30; k++) {
     const n = new THREE.Group(); [[0, 0, 1.3], [1.2, 0.1, 1], [-1.2, 0.05, 0.9], [0.4, 0.6, 0.9]].forEach(([x, y, r]) => n.add(pieza(G.esferaB, M('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.45 }), [x, y, 0], [r, r * 0.75, r * 0.8], 0)));
     const z = -6 - (k % 4) * 5; n.position.set(-20 + (k * 53 % 40), k * 6 - 4, z); n.userData = { v: 0.2 + (k % 5) * 0.08, z }; scene.add(n); nubes.push(n);
   }
 
-  /* ── Objetos-plataforma en 3D; su borde superior está en y = 0 ── */
+  /* ── Plataformas de Blender. Cada una se modeló con el ancho de FORMAS; si la torre pide otro, se estira (menos en alto y fondo) ── */
+  const mBandera = {}, tinte = c => mBandera[c] || (mBandera[c] = toon(c, { vertexColors: true }));
+  function modeloB(p) {
+    const g = new THREE.Group(), w = p.w, f = p.forma, fragil = p.tipo === 'fragil', mFr = fragil ? toonFragil() : null, mats = fragil ? { fijo: mFr, liso: mFr } : {};
+    const pon = (n, x = 0, y = 0, z = 0, op = {}) => { const m = modelo3d(n, { mats, borde: 0.028, ...op }); m.position.set(x, y, z); return m; };
+    const bandera = (x, z, color) => { const a = new THREE.Group(), t = new THREE.Group(); a.position.set(x, 0, z); a.add(pon('asta')); t.position.set(0.04, 1.68, 0); t.add(pon('tela', 0, 0, 0, { mats: { tinte: tinte(color) }, borde: 0.02 }), pon('emblema')); a.add(t); g.add(a); g.userData.bandera = t; };
+    if (f === 'suelo') { g.add(pon('suelo'), pon('pradera', 0, 0, 0, { borde: 0 }));
+      for (let k = 0; k < 13; k++) { const t = pon('pino', -8.4 + k * 1.4 + Math.sin(k * 5) * 0.25, -0.02, -1.25 - (k % 3) * 0.22); t.scale.setScalar(0.62 + (k * 7 % 5) * 0.11); t.rotation.y = k; g.add(t); } return g; }
+    if (p.tipo === 'piso') { const n = pon('nube', 0, 0, 0, { borde: 0.04, mats: { tinte: MAT.nube } }); n.scale.x = w / 6; g.add(n); if (p.bandera) bandera(w / 2 - 0.75, -0.4, p.final ? '#ffd23f' : '#ff4d5a'); return g; }
+    const base = f === 'resorte' ? 1.6 : FORMAS[f], k = w / base, kf = Math.pow(k, 0.6), c = new THREE.Group(); c.scale.set(k, kf, kf); g.add(c);
+    c.add(pon(f)); g.userData.fragil = mFr;
+    if (f === 'resorte') { const m = pon('muelle'); m.position.y = -0.46; g.userData.muelle = m; g.userData.muelleY = 1; c.add(m); }
+    if (f === 'viga') { const fa = pon('farol', 0.85, -0.36, 0); fa.scale.x = 1 / k; g.userData.farol = fa; if (!fragil) { const h = halo('#ffc040', 1.5, 1); h.position.set(0, -0.62, 0.2); fa.add(h); } c.add(fa); }
+    if (fragil) { const gr = pon('grieta', 0, -0.03, ({ puesto: 0.86, monedas: 0.71, lingote: 0.6, alcancia: 0.62, caja: 0.76, pan: 0.5, viga: 0.36, columna: 0.72 })[f] * kf, { mats: {} }); g.add(gr); }
+    if (p.control) bandera(w / 2 - 0.2, -0.35, '#36c26b');
+    if (p.tipo === 'elevador') [-1, 1].forEach(s => { const a = pon('sube', w / 2 + 0.38, s * 0.27 - 0.2, 0); if (s < 0) a.rotation.z = Math.PI; g.add(a); });
+    if (p.tipo === 'movil') [-1, 1].forEach(s => { const a = pon('flecha', s * (w / 2 + 0.4), -0.22, 0); if (s < 0) a.rotation.z = Math.PI; g.add(a); });
+    return g;
+  }
+
+  /* ── Las mismas plataformas armadas en código (respaldo si no llega el modelo); borde superior en y = 0 ── */
   function modelo(p) {
+    if (hay('puesto')) return modeloB(p);
     const g = new THREE.Group(), w = p.w, d = p.tipo === 'piso' ? 2.2 : 1.6, f = p.forma;
     if (f === 'suelo') {
       g.add(pieza(G.caja, M('#7bc74d'), [0, -0.25, 0], [w, 0.5, 4], 0.05));
@@ -143,12 +152,13 @@ export function crearEscena(canvas) {
   }
 
   let mallas = [];
-  /* Objetos que caen: saco de impuestos, caja de deuda o ancla de precios, con un rayo rojo de aviso */
+  /* Objetos que caen: saco de impuestos, pesa de deuda o ancla de precios, con un rayo rojo de aviso */
   const grupoCaidas = new THREE.Group(); scene.add(grupoCaidas); const mallasCaida = new Map();
   const matAviso = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.25, depthWrite: false });
   function mallaCaida(tipo) {
     const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
-    if (tipo === 0) { cuerpo.add(pieza(G.esfera, M('#b8875a'), [0, 0, 0], [0.42, 0.38, 0.42])); cuerpo.add(pieza(G.cil, M('#7a5232'), [0, 0.38, 0], [0.12, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.caja, M('#3a2a1a'), [0, 0, 0.4], [0.24, 0.05, 0.02], 0)); }
+    if (hay('saco')) cuerpo.add(modelo3d(['saco', 'pesa', 'ancla'][tipo] || 'ancla', { borde: 0.024 }));
+    else if (tipo === 0) { cuerpo.add(pieza(G.esfera, M('#b8875a'), [0, 0, 0], [0.42, 0.38, 0.42])); cuerpo.add(pieza(G.cil, M('#7a5232'), [0, 0.38, 0], [0.12, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.caja, M('#3a2a1a'), [0, 0, 0.4], [0.24, 0.05, 0.02], 0)); }
     else if (tipo === 1) { cuerpo.add(pieza(G.caja, M('#d9534f'), [0, 0, 0], [0.7, 0.6, 0.6])); cuerpo.add(pieza(G.caja, M('#ffffff'), [0, 0, 0.31], [0.4, 0.08, 0.01], 0)); }
     else { cuerpo.add(pieza(G.cil, M('#6b7a8f'), [0, 0, 0], [0.1, 0.7, 0.1], 0.03)); cuerpo.add(pieza(G.caja, M('#6b7a8f'), [0, -0.3, 0], [0.7, 0.12, 0.12], 0.03)); cuerpo.add(pieza(G.esfera, M('#6b7a8f'), [0, 0.38, 0], [0.14], 0.03)); }
     const rayo = new THREE.Mesh(G.caja, matAviso); rayo.scale.set(0.9, 26, 0.05); g.add(rayo); g.userData = { cuerpo, rayo };
@@ -157,8 +167,21 @@ export function crearEscena(canvas) {
   /* Escenas de fondo de cada etapa (sin contorno, para que pesen poco) */
   const anim = [];   /* partes que se mueven: aspas, humo, llamas */
   const B = (geo, c, pos, esc, extra) => pieza(geo, M(c, extra), pos, esc, 0);
+  /* Escena de Blender: una malla por etapa; aquí solo se agregan las partes que se mueven */
+  function escenaB(et, g) {
+    const m = modelo3d('etapa' + et, { borde: 0 }); g.add(m);
+    const gira = (x, y, z, c, l) => { const a = new THREE.Group(); a.position.set(x, y, z); for (let k = 0; k < 3; k++) { const piv = new THREE.Group(); piv.rotation.z = k * Math.PI * 2 / 3; piv.add(B(G.caja, c, [0.03, l / 2, 0], [0.13, l, 0.04])); a.add(piv); } a.add(B(G.esferaB, '#ffd23f', [0, 0, 0.03], [0.09, 0.09, 0.06])); g.add(a); anim.push({ o: a, tipo: 'gira', v: 1.2 }); };
+    const brillo = (c, t, x, y, z) => { const h = halo(c, t, 1); h.position.set(x, y, z); g.add(h); return h; };
+    if (et === 0) gira(1.4, 2.4, 0.52, '#ffffff', 1.25);
+    else if (et === 2) [-0.9, 0.3].forEach(x => { for (let k = 0; k < 3; k++) { const h = B(G.esferaB, '#eef0f6', [x, 3.2 + k * 0.6, -0.35], [0.3, 0.3, 0.3]); g.add(h); anim.push({ o: h, tipo: 'humo', base: 3.2, f: k / 3 }); } });
+    else if (et === 5) { const l = B(G.esferaB, '#ff4d5a', [-1.2, 3.2, 0], [0.12, 0.12, 0.12], { emissive: '#ff2030', emissiveIntensity: 1 }); g.add(l); anim.push({ o: l, tipo: 'parpadea' }, { o: brillo('#ff4050', 1.2, -1.2, 3.2, 0), tipo: 'parpadea' }); }
+    else if (et === 6) { const fu = B(G.cono, '#ffb000', [0.4, 0.15, 0], [0.2, 0.6, 0.2], { emissive: '#ff6a00', emissiveIntensity: 1 }); fu.rotation.x = Math.PI; g.add(fu); anim.push({ o: fu, tipo: 'llama' }); brillo('#ff8a20', 2, 0.4, 0.1, 0.4); }
+    else if (et === 7) [-1.4, 0.2].forEach(x => gira(x, 2.62, 0.26, '#ffffff', 1.1));
+    return g;
+  }
   function escenaEtapa(et) {
     const g = new THREE.Group();
+    if (hay('etapa0')) return escenaB(et, g);
     const casa = (x, z, c, techo) => { g.add(B(G.caja, c, [x, 0.6, z], [1.2, 1.2, 1])); const t = B(G.cono, techo, [x, 1.55, z], [0.95, 0.7, 0.8]); t.children[0].geometry = new THREE.ConeGeometry(1, 1, 4); t.rotation.y = Math.PI / 4; g.add(t); };
     const aspas = (x, y, z, c, largo) => { const a = new THREE.Group(); a.position.set(x, y, z + 0.3); for (let k = 0; k < 3; k++) { const h = B(G.caja, c, [0, largo / 2, 0], [0.12, largo, 0.04]); const piv = new THREE.Group(); piv.rotation.z = k * Math.PI * 2 / 3; piv.add(h); a.add(piv); } g.add(a); anim.push({ o: a, tipo: 'gira', v: 1.2 }); };
     if (et === 0) {   /* Agricultura: granero, molino, trigo */
@@ -198,17 +221,21 @@ export function crearEscena(canvas) {
     return g;
   }
   const islasEtapa = new THREE.Group(); scene.add(islasEtapa);
+  let ultima = null;
   function construir(plats, etapaDe) {
+    ultima = [plats, etapaDe];
+    mallas.forEach(m => { if (m.userData.fragil) m.userData.fragil.dispose(); });
     mallas.forEach(m => scene.remove(m));
     mallas = plats.map(p => { const m = modelo(p); m.position.set(p.x, p.y, 0); scene.add(m); return m; });
     /* Dos islas por etapa, a la altura de esa etapa, a ambos lados de la torre */
-    islasEtapa.clear(); anim.length = 0;
+    islasEtapa.clear(); anim.length = 0; for (let k = halos.length - 1; k >= 0; k--) { let o = halos[k]; while (o.parent) o = o.parent; if (o !== scene) halos.splice(k, 1); }
     if (!etapaDe) return;
     const rangos = {}, rx = {}; plats.forEach((p, i) => { const e = etapaDe(i); (rangos[e] = rangos[e] || []).push(p.y); (rx[e] = rx[e] || []).push(p.x); });
     Object.entries(rangos).forEach(([e, ys]) => { e = +e; const y0 = Math.min(...ys), y1 = Math.max(...ys);
       [-1, 1].forEach((lado, k) => { const isla = new THREE.Group(), r = 3.2;
-        const roca = B(G.cono, '#8a6a4a', [0, -r * 0.55, 0], [r, r * 1.2, r * 0.8]); roca.rotation.x = Math.PI; isla.add(roca);
-        isla.add(B(G.cil, et_suelo(e), [0, -0.1, 0], [r, 0.3, r * 0.8]));
+        if (hay('roca')) { const base = new THREE.Group(); base.add(modelo3d('roca', { borde: 0 }), modelo3d('cesped', { borde: 0, mats: { tinte: tinte(et_suelo(e)) } })); base.scale.set(r, r * 0.85, r * 0.85); base.position.y = -0.2; base.rotation.y = e + k; isla.add(base); }
+        else { const roca = B(G.cono, '#8a6a4a', [0, -r * 0.55, 0], [r, r * 1.2, r * 0.8]); roca.rotation.x = Math.PI; isla.add(roca);
+        isla.add(B(G.cil, et_suelo(e), [0, -0.1, 0], [r, 0.3, r * 0.8])); }
         const esc = escenaEtapa(e); esc.position.y = 0.05; isla.add(esc);
         const xs = rx[e], x0 = Math.min(...xs), x1 = Math.max(...xs);
         isla.position.set(x0 + (x1 - x0) * (0.25 + k * 0.5), y0 + (y1 - y0) * (0.3 + k * 0.4) + lado * 7, -34 - (e % 3) * 5 - k * 4); isla.rotation.y = -0.25 + k * 0.5;
@@ -217,76 +244,17 @@ export function crearEscena(canvas) {
   }
   const et_suelo = e => ['#7bc74d', '#a8c860', '#8a9a7a', '#9ad06a', '#7bc7a0', '#6a8ac8', '#8a7ac8', '#5fc77a'][e] || '#7bc74d';
 
-  /* ── Escalador «Chispa»: bolita redonda propia, con ojos grandes, gorra con linterna, bracitos y zapatos ── */
-  const yo = new THREE.Group(), cuerpo = new THREE.Group(); yo.add(cuerpo); scene.add(yo); yo.scale.setScalar(1.3);
-  const mChaqueta = new THREE.MeshToonMaterial({ color: '#ff8a3d', gradientMap: rampa }), mCasco = new THREE.MeshToonMaterial({ color: '#2f7de1', gradientMap: rampa });
-  const R = 0.42, cabeza = new THREE.Group(); cabeza.position.y = 0.55; cuerpo.add(cabeza);
-  cabeza.add(pieza(G.esfera, mChaqueta, [0, 0, 0], [R, R * 0.96, R], 0.05));                 /* cuerpo redondo */
-  cabeza.add(pieza(G.esfera, M('#fff1d6'), [0, -0.2, 0.15], [0.26, 0.19, 0.26], 0));          /* barriga clara */
-  cabeza.add(pieza(G.esfera, mCasco, [0, 0.3, -0.06], [0.37, 0.19, 0.37], 0.04));               /* gorra */
-  cabeza.add(pieza(G.caja, mCasco, [0, 0.3, 0.27], [0.34, 0.045, 0.2], 0.03));                  /* visera */
-  const linterna = pieza(G.cil, M('#fff59a', { emissive: '#ffe55a', emissiveIntensity: 1 }), [0, 0.42, 0.2], [0.06, 0.05, 0.06], 0.02); linterna.rotation.x = Math.PI / 2.4; cabeza.add(linterna);
-  const hl = halo('#fff59a', 0.5); hl.position.set(0, 0.43, 0.27); cabeza.add(hl);
-  /* Ojos grandes: blanco, pupila y brillo; el grupo se aplasta para parpadear */
-  const ojos = [-1, 1].map(s => { const o = new THREE.Group(); o.position.set(s * 0.15, 0.08, 0.34); cabeza.add(o);
-    o.add(pieza(G.esfera, M('#ffffff'), [0, 0, 0], [0.15, 0.18, 0.1], 0.03));
-    o.add(pieza(G.esfera, M('#23243a'), [s * -0.015, -0.015, 0.075], [0.07, 0.09, 0.035], 0));
-    o.add(pieza(G.esferaB, M('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), [0.025, 0.04, 0.105], [0.025, 0.025, 0.012], 0)); return o; });
-  [-1, 1].forEach(s => cabeza.add(pieza(G.esferaB, M('#ff8aa8'), [s * 0.26, -0.07, 0.31], [0.055, 0.035, 0.02], 0)));   /* mejillas */
-  const sonrisa = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 18, Math.PI), M('#23243a')); sonrisa.position.set(0, -0.11, 0.41); sonrisa.rotation.z = Math.PI; cabeza.add(sonrisa);
-  const boca = new THREE.Mesh(G.esferaB, M('#7a2a3a')); boca.scale.set(0.045, 0.05, 0.02); boca.position.set(0, -0.12, 0.41); cabeza.add(boca);
+  /* Al llegar cada archivo se cambian las figuras simples por los modelos, sin mover nada del juego */
+  const rehacer = () => { if (ultima) construir(...ultima); };
+  lote('plataformas').then(ok => ok && rehacer());
+  lote('objetos').then(ok => { if (!ok) return; rehacer(); nubes.forEach((n, k) => { n.clear(); const m = modelo3d('cielo' + k % 3, { borde: 0, mats: { liso: mNube } }); m.rotation.y = (k % 2) * Math.PI; n.add(m); });
+    regalo.children.filter(h => h !== hReg).forEach(h => regalo.remove(h)); regalo.add(modelo3d('regalo', { borde: 0.024 })); orbes.forEach(m => scene.remove(m)); orbes.clear(); mallasCaida.forEach(g => grupoCaidas.remove(g)); mallasCaida.clear(); });
+  /* ── Escalador (ver escalador.js): bolita redonda propia, con ojos grandes, gorra con linterna, bracitos y botas ── */
+  const E = crearEscalador(), { yo, cuerpo, cabeza, ojos, sonrisa, boca, piernas, brazos, alas, iman, mChaqueta, mCasco, accesorio } = E, personajeVisual = E.poner; scene.add(yo); yo.scale.setScalar(1.3);
+  const hl = halo('#fff59a', 0.5); hl.position.set(0, 0.43, 0.33); hl.userData.fijo = true; cabeza.add(hl);
   let caraT = 0, caraTipo = '', parpadeo = 3;
-  /* Piernas cortitas con zapatos y bracitos con guantes; giran en la cadera y el hombro */
-  const piernas = [-1, 1].map(s => { const cad = new THREE.Group(); cad.position.set(s * 0.15, 0.2, 0); yo.add(cad);
-    cad.add(pieza(G.capsula, M('#2f3a5c'), [0, -0.05, 0], [0.055, 0.04, 0.055], 0.03));
-    cad.add(pieza(G.esfera, M('#ff4d5a'), [0, -0.15, 0.05], [0.11, 0.07, 0.15], 0.03)); return cad; });
-  const brazos = [-1, 1].map(s => { const hom = new THREE.Group(); hom.position.set(s * 0.38, 0.55, 0); cuerpo.add(hom);
-    hom.add(pieza(G.capsula, mChaqueta, [0, -0.09, 0], [0.05, 0.05, 0.05], 0.03));
-    hom.add(pieza(G.esfera, M('#ffffff'), [0, -0.19, 0], [0.065, 0.065, 0.065], 0.025)); return hom; });
-  /* Rasgos de cada personaje (ver personajes.js): uno visible a la vez */
-  const rasgos = {};
-  const mRasgo = M('#ffffff'), mOscuro = M('#23243a');
-  rasgos.chanchito = new THREE.Group();
-  rasgos.chanchito.add(pieza(G.cil, M('#ff7f9e'), [0, -0.04, 0.42], [0.13, 0.06, 0.13], 0.03)); rasgos.chanchito.children[0].rotation.x = Math.PI / 2;
-  [-1, 1].forEach(sx => { rasgos.chanchito.add(pieza(G.esferaB, mOscuro, [sx * 0.045, -0.04, 0.455], [0.025, 0.03, 0.01], 0)); rasgos.chanchito.add(pieza(G.cono, M('#ff7f9e'), [sx * 0.3, 0.33, 0.02], [0.09, 0.13, 0.06], 0.02)); });
-  rasgos.orejas = new THREE.Group(); [-1, 1].forEach(sx => { const o = pieza(G.capsula, M('#fff4c2'), [sx * 0.14, 0.55, -0.08], [0.07, 0.2, 0.05], 0.03); o.rotation.z = -sx * 0.2; rasgos.orejas.add(o); });
-  rasgos.rayo = new THREE.Group(); const mRayo = M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.5 });
-  [[0.03, -0.1, -0.5], [-0.02, -0.22, 0.5], [0.03, -0.33, -0.5]].forEach(([x, y, rz]) => { const b = pieza(G.caja, mRayo, [x, y, 0.4], [0.05, 0.14, 0.02], 0.02); b.rotation.z = rz; rasgos.rayo.add(b); });
-  rasgos.aletas = new THREE.Group(); [-1, 1].forEach(sx => { const a = pieza(G.esfera, mRasgo, [sx * 0.46, 0, -0.05], [0.22, 0.07, 0.16], 0.03); a.rotation.z = sx * 0.4; rasgos.aletas.add(a); });
-  rasgos.antena = new THREE.Group(); rasgos.antena.add(pieza(G.cil, mOscuro, [0, 0.56, -0.05], [0.015, 0.2, 0.015], 0), pieza(G.esfera, M('#e8434f', { emissive: '#e8434f', emissiveIntensity: 0.4 }), [0, 0.68, -0.05], [0.07, 0.07, 0.07], 0.02));
-  rasgos.armadura = new THREE.Group(); const mMetal = M('#c9d0dc');
-  rasgos.armadura.add(pieza(new THREE.TorusGeometry(0.4, 0.06, 8, 24), mMetal, [0, -0.12, 0], [1, 1, 1], 0.03)); rasgos.armadura.children[0].rotation.x = Math.PI / 2;
-  [-1, 1].forEach(sx => rasgos.armadura.add(pieza(G.esfera, mMetal, [sx * 0.36, 0.06, 0], [0.14, 0.1, 0.14], 0.03)));
-  rasgos.goggles = new THREE.Group(); const mBorde = M('#e8a33d');
-  [-1, 1].forEach(sx => { const g = pieza(G.cil, mBorde, [sx * 0.12, 0.25, 0.3], [0.09, 0.04, 0.09], 0.02); g.rotation.x = Math.PI / 2.6; rasgos.goggles.add(g); rasgos.goggles.add(pieza(G.esferaB, M('#7fd3f7', { emissive: '#7fd3f7', emissiveIntensity: 0.3 }), [sx * 0.12, 0.26, 0.33], [0.065, 0.05, 0.02], 0)); });
-  rasgos.cola = new THREE.Group(); const cola = pieza(new THREE.TorusGeometry(0.14, 0.045, 8, 18, Math.PI * 1.5), M('#ff6fae'), [0, -0.15, -0.42], [1, 1, 1], 0.03); cola.rotation.y = Math.PI / 2; rasgos.cola.add(cola);
-  Object.values(rasgos).forEach(g => { g.visible = false; cabeza.add(g); });
-  /* Resortes bajo los zapatos (Rebote) */
-  const resortes = piernas.map(cad => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 14), M('#9aa3b5')); t.rotation.x = Math.PI / 2; t.position.set(0, -0.24 - k * 0.05, 0.03); g.add(t); } g.visible = false; cad.add(g); return g; });
-  const personajeVisual = def => {
-    mChaqueta.color.set(def.color); mCasco.color.set(def.gorra);
-    cabeza.scale.set(def.forma[0], def.forma[1], def.forma[2]);
-    Object.entries(rasgos).forEach(([k, g]) => { g.visible = k === def.rasgo; });
-    resortes.forEach(g => { g.visible = def.rasgo === 'resortes'; });
-  };
-  /* Accesorios que se desbloquean con los metros escalados en el año */
-  const acc = {};
-  acc.gafas = new THREE.Group(); [-1, 1].forEach(sx => acc.gafas.add(pieza(G.esferaB, M('#1b1d2e'), [sx * 0.15, 0.08, 0.42], [0.12, 0.1, 0.03], 0.02)));
-  acc.gafas.add(pieza(G.caja, M('#1b1d2e'), [0, 0.1, 0.43], [0.12, 0.025, 0.02], 0)); cabeza.add(acc.gafas);
-  acc.bufanda = new THREE.Group(); acc.bufanda.add(pieza(new THREE.TorusGeometry(0.3, 0.075, 8, 24), M('#e8434f'), [0, -0.3, 0], [1, 1, 1], 0.03));
-  acc.bufanda.children[0].rotation.x = Math.PI / 2; acc.bufanda.add(pieza(G.caja, M('#e8434f'), [0.18, -0.46, 0.25], [0.1, 0.25, 0.04], 0.03)); cabeza.add(acc.bufanda);
-  acc.copa = new THREE.Group(); acc.copa.add(pieza(G.cil, M('#23243a'), [0, 0.6, -0.04], [0.2, 0.36, 0.2], 0.03), pieza(G.cil, M('#23243a'), [0, 0.43, -0.04], [0.32, 0.04, 0.32], 0.03), pieza(G.cil, M('#e8434f'), [0, 0.5, -0.04], [0.205, 0.06, 0.205], 0)); cabeza.add(acc.copa);
-  acc.capa = new THREE.Group(); acc.capa.add(pieza(G.caja, M('#7b3fe4'), [0, 0.35, -0.38], [0.62, 0.7, 0.04], 0.03)); acc.capa.children[0].rotation.x = 0.25; cuerpo.add(acc.capa);
-  acc.corona = new THREE.Group(); const mOro = M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.4 });
-  acc.corona.add(pieza(G.cil, mOro, [0, 0.47, -0.04], [0.26, 0.08, 0.26], 0.03)); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; acc.corona.add(pieza(G.cono, mOro, [Math.sin(a) * 0.22, 0.57, Math.cos(a) * 0.22 - 0.04], [0.06, 0.12, 0.06], 0.02)); }
-  cabeza.add(acc.corona);
-  const accesorio = id => { Object.entries(acc).forEach(([k, g]) => { g.visible = k === id; }); if (id === 'copa' || id === 'corona') { linterna.visible = hl.visible = true; } };
-  accesorio(null);
-  /* Superpoderes: alas, burbuja de escudo, imán y zapatos de súper salto */
-  const alas = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 0.3, 0.75, -0.3); g.add(pieza(G.esfera, M('#ffffff', { emissive: '#cfe8ff', emissiveIntensity: 0.5 }), [sx * 0.32, 0.12, 0], [0.38, 0.16, 0.05], 0.03)); g.visible = false; yo.add(g); return g; });
+  /* Superpoderes: burbuja de escudo y anillo de súper salto (alas e imán vienen con el escalador) */
   const burbuja = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16), new THREE.MeshBasicMaterial({ color: '#3fc8ff', transparent: true, opacity: 0.38, depthWrite: false })); burbuja.position.y = 0.55; burbuja.visible = false; yo.add(burbuja);
-  const iman = new THREE.Group(); iman.add(pieza(new THREE.TorusGeometry(0.16, 0.06, 8, 18, Math.PI), M('#e8434f'), [0, 0, 0], [1, 1, 1], 0.03)); iman.children[0].rotation.z = Math.PI;
-  [-1, 1].forEach(sx => iman.add(pieza(G.caja, M('#d9dce6'), [sx * 0.16, 0.05, 0], [0.12, 0.1, 0.12], 0.02))); iman.position.set(0, 1.45, 0); iman.visible = false; yo.add(iman);
   const anilloSuper = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: '#36e07a' })); anilloSuper.rotation.x = Math.PI / 2; anilloSuper.position.y = 0.05; anilloSuper.visible = false; yo.add(anilloSuper);
   /* Paracaídas: cúpula de gajos rojos y blancos con cuerdas */
   const paraca = new THREE.Group(); paraca.position.y = 0.95; paraca.visible = false; yo.add(paraca);
@@ -300,6 +268,7 @@ export function crearEscena(canvas) {
     const largo = Math.hypot(cx, 1.55, cz), c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, largo, 4), mCuerda);
     c.position.set(cx / 2, 1.55 / 2, cz / 2); c.lookAt(cx, 1.55, cz); c.rotateX(Math.PI / 2); paraca.add(c);
   });
+  E.listo.then(ok => { if (ok) { cupula.clear(); cupula.add(modelo3d('cupula', { borde: 0.03 })); } });
   let paracaT = 0;
   let poderAct = null;
   const poder = tipo => { poderAct = tipo; alas.forEach(a => { a.visible = tipo === 'alas'; }); burbuja.visible = tipo === 'escudo'; iman.visible = tipo === 'iman'; anilloSuper.visible = tipo === 'super'; };
@@ -408,10 +377,10 @@ export function crearEscena(canvas) {
       m.position.set(p.xAhora ?? p.x, py, 0);
       m.rotation.z = p.temblor ? Math.sin(t / 22) * 0.05 : (p.cae ? p.caidaY * 0.08 : 0);
       if (p.tipo === 'fragil') { const rojo = p.temblor || p.cae ? 0.35 + Math.abs(Math.sin(t / 70)) * 0.5 : 0;
-        if (m.userData.rojo !== rojo) { m.userData.rojo = rojo; m.traverse(o => { if (o.isMesh && o.material !== TINTA && o.material.emissive) { o.material.emissive.set('#ff2a1a'); o.material.emissiveIntensity = rojo; } }); } }
+        if (m.userData.rojo !== rojo) { m.userData.rojo = rojo; if (m.userData.fragil) m.userData.fragil.emissiveIntensity = rojo; else m.traverse(o => { if (o.isMesh && o.material !== TINTA && o.material.emissive) { o.material.emissive.set('#ff2a1a'); o.material.emissiveIntensity = rojo; } }); } }
       m.position.y += Math.sin(t / 900 + i) * 0.04;   /* flotan un poquito */
       if (m.userData.bandera) m.userData.bandera.rotation.y = Math.sin(t / 250 + i) * 0.35;
-      if (m.userData.muelle) m.userData.muelle.scale.y = 0.6 * (1 - (p.rebote || 0) * 0.6);
+      if (m.userData.muelle) m.userData.muelle.scale.y = (m.userData.muelleY || 0.6) * (1 - (p.rebote || 0) * 0.6);
       if (m.userData.farol) m.userData.farol.rotation.z = Math.sin(t / 700 + i) * 0.2;
     });
 
@@ -448,7 +417,7 @@ export function crearEscena(canvas) {
     cabeza.rotation.z = Math.sin(t / 400) * 0.05;
     parpadeo -= dt; const cerrado = parpadeo < 0.12; if (parpadeo < 0) parpadeo = 2 + Math.random() * 3;
     caraT = Math.max(0, caraT - dt); const feliz = caraT > 0 && caraTipo === 'feliz', triste = caraT > 0 && caraTipo === 'triste', asombro = !s.enSuelo && s.vy < -16;
-    ojos.forEach(o => { o.scale.y = cerrado || feliz ? 0.18 : 1; });
+    E.mirar(feliz ? 'feliz' : cerrado ? 'cerrado' : null);
     sonrisa.visible = feliz || (!triste && !asombro); sonrisa.scale.setScalar(feliz ? 1.4 : 0.8); sonrisa.rotation.z = Math.PI;
     boca.visible = triste || asombro; boca.scale.y = asombro ? 0.06 : 0.03;
     marca.visible = !e.portada && e.mejor > 2 && e.mejor - s.y > 1.5; marca.position.set(cam.x, e.mejor, 0);
@@ -473,9 +442,9 @@ export function crearEscena(canvas) {
 
     /* Orbes */
     (e.orbes || []).forEach(o => { let m = orbes.get(o);
-      if (!m) { m = new THREE.Group(); m.add(pieza(G.octa, matOrbe, [0, 0, 0], [0.2, 0.3, 0.2], 0.04)); const h = halo('#ffd84a', 1.2, 1); m.add(h); scene.add(m); orbes.set(o, m); }
+      if (!m) { m = new THREE.Group(); m.add(hay('rayo3d') ? modelo3d('rayo3d', { borde: 0.024 }) : pieza(G.octa, matOrbe, [0, 0, 0], [0.2, 0.3, 0.2], 0.04)); const h = halo('#ffd84a', 1.2, 1); m.add(h); scene.add(m); orbes.set(o, m); }
       m.visible = !o.tomado && Math.abs(o.y - cam.y) < 22; if (!m.visible) return;
-      m.position.set(o.x, o.y + Math.sin(t / 300 + o.x) * 0.12, 0.1); m.children[0].rotation.y = t / 300; });
+      m.position.set(o.x, o.y + Math.sin(t / 300 + o.x) * 0.12, 0.1); m.children[0].rotation.y = hay('rayo3d') ? Math.sin(t / 420 + o.x) * 0.75 : t / 300; });
 
     /* Líneas de velocidad */
     lineas.children.forEach(l => { l.material.opacity += ((cayendo ? 0.55 : 0) - l.material.opacity) * Math.min(1, dt * 8);
@@ -494,5 +463,5 @@ export function crearEscena(canvas) {
     ponerOtros(e.otros, t);
     renderer.render(scene, camera);
   }
-  return { personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }

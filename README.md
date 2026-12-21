@@ -19,8 +19,19 @@ Juego original de escalada de plataformas en 2D (estilo caricatura) para Econom�
 ## Archivos
 
 - `juego/juego.js`: reglas, física en pasos fijos de 1/60 s, preguntas y guardado.
-- `juego/escena2d.js`: dibujo en canvas 2D (cielo, nubes, objetos, escalador, chispas).
+- `juego/escena3d.js`: escena Three.js (cielo, plataformas, islas, efectos, cámara).
+- `juego/escalador.js`: el escalador, sus rasgos y accesorios; lo comparten la escena y la galería (`retratos3d.js`).
+- `juego/modelos3d.js`: carga de los modelos de Blender, materiales de caricatura y contorno.
+- `juego/modelos/*.glb`: modelos ya construidos (personaje, plataformas, objetos). Si alguno no carga, el juego usa figuras simples armadas en código.
 - `juego/sonido.js`: sonidos sintetizados.
+
+## Modelos 3D (Blender)
+
+Los modelos se escriben en Python en `modelos/` y se construyen sin abrir Blender:
+
+`/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P modelos/personaje.py` (y lo mismo con `plataformas.py` y `objetos.py`).
+
+`modelos/comun.py` tiene las formas, el horneado de sombras y la exportación. El borde superior de cada plataforma va en y = 0 y su ancho debe ser el de `FORMAS`. Para revisar el arte: `node qa/probar.mjs` y abrir `/qa/personajes.html` (`?ver=poses`, `?ver=accesorios`, `?cerca=1`) o `/qa/plataformas.html?grupo=0|1|2`; la raya rosa marca la superficie que pisa el jugador.
 
 ## Pruebas
 
