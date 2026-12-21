@@ -13,7 +13,8 @@ export function crearRetratos(PERSONAJES) {
   const TAM = 160;
   renderer.setPixelRatio(1); renderer.setSize(TAM, TAM, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-  camera.position.set(0, 0.86, 3.75); camera.lookAt(0, 0.74, 0);
+  /* Cámara de la tarjeta; a Saltarín, por las orejas y el salto, se le encuadra desde más lejos y más arriba */
+  const encuadrar = rasgo => { const alto = rasgo === 'orejas'; camera.position.set(0, alto ? 1.02 : 0.86, alto ? 4.5 : 3.75); camera.lookAt(0, alto ? 0.96 : 0.74, 0); };
   scene.add(new THREE.HemisphereLight('#ffffff', '#8f86b8', 1.2));
   const sol = new THREE.DirectionalLight('#fff4dc', 1.8); sol.position.set(-3, 5, 6); scene.add(sol);
 
@@ -32,7 +33,7 @@ export function crearRetratos(PERSONAJES) {
     let y = 0, rz = 0, ry = Math.sin(f * 0.6) * 0.35, sx = 1, sy = 1, brazo = Math.sin(f * 2) * 0.15, pierna = 0;
     if (feliz) { const s = Math.abs(Math.sin(t * 7)); y = s * 0.35; sx = 1 + (1 - s) * 0.08; sy = 1 - (1 - s) * 0.08; brazo = -2.4 + Math.sin(t * 14) * 0.4; ry = Math.sin(t * 3) * 0.5; }
     else switch (p.rasgo) {
-      case 'orejas': case 'resortes': { const s = Math.max(0, Math.sin(f * 4.5)); y = s * 0.45; sy = s > 0.05 ? 1.06 : 0.9; sx = 2 - sy; pierna = s * 0.6; brazo = -s * 1.4; break; }
+      case 'orejas': case 'resortes': { const s = Math.max(0, Math.sin(f * 4.5)); y = s * 0.38; sy = s > 0.05 ? 1.06 : 0.9; sx = 2 - sy; pierna = s * 0.6; brazo = -s * 1.4; break; }
       case 'rayo': pierna = Math.sin(f * 14) * 0.9; brazo = -Math.sin(f * 14) * 0.9; rz = -0.12; y = Math.abs(Math.sin(f * 14)) * 0.05; ry = 0.9; break;
       case 'aletas': case 'goggles': y = 0.18 + Math.sin(f * 1.6) * 0.12; rz = Math.sin(f * 1.6) * 0.2; brazo = -1.3 + Math.sin(f * 3) * 0.3; break;
       case 'antena': { const s = 1 + Math.max(0, Math.sin(f * 4)) * 0.07; sx = sy = s; break; }
@@ -61,7 +62,7 @@ export function crearRetratos(PERSONAJES) {
       if (!cv.isConnected || !cv.offsetParent) return;
       const p = modelos.get(id); p.raiz.visible = true;
       animar(p, t, dt, id === elegido || id === encima);
-      renderer.render(scene, camera); p.raiz.visible = false;
+      encuadrar(p.rasgo); renderer.render(scene, camera); p.raiz.visible = false;
       const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(renderer.domElement, 0, 0, cv.width, cv.height);
     });
   }
