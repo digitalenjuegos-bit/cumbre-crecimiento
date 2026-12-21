@@ -9,6 +9,7 @@
 import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { entrarSala, cuentaAtras, avisoCerrada, CADA } from '../base/sala.js';
+import { avisoTiempo } from '../base/candado.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
 import { crearRetratos } from './retratos3d.js';
@@ -493,21 +494,24 @@ function companeros(now) {
     const aire = k < 1 && lejos > 0.8; l.push({ id: o.id, nombre: o.nombre, color: o.color, gorra: o.gorra, x: a.x + dx * k, y: a.y + dy * k + (aire ? Math.sin(k * Math.PI) * Math.min(1.8, lejos * 0.25) : 0), dir: dx < 0 ? -1 : 1 }); });
   return l.filter(o => Math.abs(o.y - yo.y) < 16 && Math.abs(o.x - yo.x) < 26).sort((a, b) => Math.abs(a.y - yo.y) - Math.abs(b.y - yo.y)).slice(0, 12);
 }
+/* El docente cerró la sala o se acabó el tiempo de clase (porHora): se detiene el juego. Con todo respondido se
+   registra la nota; si faltan preguntas, queda guardado sin nota y sin gastar el intento */
+function cerrarPartida(porHora) {
+  if (terminado || cerrada) return;
+  if (respondidas.size >= N) { capa.hidden = true; finalizar(); return; }
+  vel.interrumpir();   /* lo interrumpió el docente: al volver, la pregunta empieza de cero */
+  guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
+  if (porHora) avisoTiempo(respondidas.size, N);
+  else avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.');
+}
 function iniciarSala() {
+  sesion.alCerrarse(() => cerrarPartida(true));
   if (!sala) return;
   if (!st.salaIni || sala.salida) st.salaIni = Date.now();
   if (st.cumbre && !st.llegada && sala.llegadaPrevia) st.llegada = sala.llegadaPrevia;
   const alto = plats[plats.length - 1].y;
   sala.alCambiar(alCambiarSala);
-  /* El docente cerró la sala: se detiene el juego. Con todo respondido se registra la nota; si faltan preguntas,
-     queda guardado sin nota y sin gastar el intento */
-  sala.alCerrarse(() => {
-    if (terminado) return;
-    if (respondidas.size >= N) { capa.hidden = true; finalizar(); return; }
-    vel.interrumpir();   /* lo interrumpió el docente: al volver, la pregunta empieza de cero */
-    guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
-    avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.');
-  });
+  sala.alCerrarse(() => cerrarPartida(false));
   sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; });
 }
 function tarjetaSala(s) {
