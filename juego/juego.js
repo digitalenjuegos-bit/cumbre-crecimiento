@@ -9,6 +9,7 @@
 import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { entrarSala, cuentaAtras, avisoCerrada, CADA } from '../base/sala.js';
+import { tarjetaSala } from '../base/sala-hud.js';
 import { avisoTiempo } from '../base/candado.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
@@ -502,7 +503,7 @@ function cerrarPartida(porHora) {
   vel.interrumpir();   /* lo interrumpió el docente: al volver, la pregunta empieza de cero */
   guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
   if (porHora) avisoTiempo(respondidas.size, N);
-  else avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.');
+  else { avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.'); sesion.esperarNota(); }
 }
 function iniciarSala() {
   sesion.alCerrarse(() => cerrarPartida(true));
@@ -513,13 +514,6 @@ function iniciarSala() {
   sala.alCambiar(alCambiarSala);
   sala.alCerrarse(() => cerrarPartida(false));
   sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; });
-}
-function tarjetaSala(s) {
-  if (!s || !s.yo || s.jugadores.length < 2) return;
-  const t = el('div', 'ev-card cc-premios'), cerrada = s.estado === 'fin';
-  t.append(el('h3', null, '👥 La carrera de tu sala'), el('p', 'cc-premios-nuevo', (cerrada ? 'Quedaste ' : 'Por ahora vas ') + s.yo.pos + '.º de ' + s.jugadores.length + (s.yo.llegada > 0 ? ': ¡llegaste a la cumbre!' : ', con ' + s.yo.puntos + ' m.')),
-    el('p', 'cc-premios-nota', 'La carrera es solo por diversión: tu nota depende únicamente de tus respuestas.'));
-  $('final').append(t);
 }
 
 /* ══════════ Final ══════════ */
@@ -537,7 +531,7 @@ async function finalizar() {
   sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
     datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
-  if (salaTermina) salaTermina.then(s => tarjetaSala(salaFin || s)).catch(() => {});
+  if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(salaFin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
 
 /* Recompensas: los metros de esta escalada se suman al perfil (una sola vez) y desbloquean accesorios */
