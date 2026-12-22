@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cumbre del Crecimiento</title>
 <link rel="stylesheet" href="base/base.css">
+<link rel="stylesheet" href="base/podio.css">
 <link rel="stylesheet" href="juego/juego.css">
 <script type="importmap">{"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -57,7 +58,7 @@
   <div class="cc-caja cc-der"><span class="cc-energia">⚡ <b id="ccEnergia">0</b></span><span class="cc-paraca" title="Paracaídas que te quedan">🪂 <b id="ccParaca">2</b></span>
     <button class="cc-ico" id="ccZoom" type="button" aria-label="Zoom de la cámara">🔍</button><button class="cc-ico" id="ccMudo" type="button" aria-label="Sonido">🔊</button><button class="cc-ico" id="ccPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="cc-medidor" id="ccMedidor" aria-hidden="true"><i id="ccMedidorYo"></i><em>🏁</em></div>
-  <div class="cc-sala" id="ccSala" hidden><b id="ccSalaLugar"></b><ol id="ccSalaLista"></ol></div>
+  <div class="cc-sala" id="ccSala" hidden><b id="ccSalaLugar"></b><time id="ccSalaTiempo" class="sala-tiempo" hidden></time><ol id="ccSalaLista"></ol></div>
   <div class="cc-guardado" id="ccGuardado"><b>✔ PUNTO GUARDADO</b><small>Si caes, vuelves aquí</small></div>
   <div class="cc-cartel" id="ccCartel" aria-live="polite"><b></b><small></small></div>
   <div class="cc-poder" id="ccPoder" hidden><b></b><span><i></i></span></div>

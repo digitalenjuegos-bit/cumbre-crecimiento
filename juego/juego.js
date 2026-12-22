@@ -8,8 +8,10 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
-import { entrarSala, cuentaAtras, avisoCerrada, CADA } from '../base/sala.js';
-import { tarjetaSala } from '../base/sala-hud.js';
+import { podioEnJuego } from '../base/podio.js';
+import { dormirOculto } from '../base/pulso.js';
+import { entrarSala, salidaComun, avisoCerrada, CADA } from '../base/sala.js';
+import { tarjetaSala, relojSala } from '../base/sala-hud.js';
 import { avisoTiempo } from '../base/candado.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
@@ -139,6 +141,7 @@ PJ = fisica(st.personaje);      /* el personaje queda fijo durante toda la parti
 if (E3) E3.personaje(personaje(st.personaje));
 st.tomados.forEach(k => { if (orbes[k]) orbes[k].tomado = true; });
 yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.piso;
+let mirando = false;   /* el podio está a la vista: la escalada espera */
 let cerrada = false, terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
 const guardar = () => { if (terminado) return; st.x = +yo.x.toFixed(2); st.y = +yo.y.toFixed(2); sesion.guardarEstado(st); };
 const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, nunca para la nota */
@@ -418,7 +421,7 @@ function aterrizar(i, top) {
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }
   if (i === plats.length - 1 && !st.cumbre) {
-    st.cumbre = true; if (sala && !st.llegada) st.llegada = Math.max(1, Math.round((Date.now() - st.salaIni) / 1000)); sonar.cumbre(); cartel('¡CUMBRE!', 'Llegaste a lo más alto del crecimiento');
+    st.cumbre = true; if (sala && !sala.solo && !st.llegada) st.llegada = Math.max(1, Math.round((sala.hora() - sala.inicio) / 1000));   /* el mismo reloj para todos */ sonar.cumbre(); cartel('¡CUMBRE!', 'Llegaste a lo más alto del crecimiento');
     if (E3) for (let k = 0; k < 6; k++) setTimeout(() => { E3.confeti(yo.x + (k % 3 - 1) * 2, yo.y + 1, 70); E3.sacudir(0.4); }, k * 300);
     if (respondidas.size < N) { avisar('Responde las preguntas que faltan para cerrar tu escalada.', 4000); setTimeout(abrirPregunta, 1800); }
     else setTimeout(finalizar, 2600);
@@ -508,12 +511,15 @@ function cerrarPartida(porHora) {
 function iniciarSala() {
   sesion.alCerrarse(() => cerrarPartida(true));
   if (!sala) return;
-  if (!st.salaIni || sala.salida) st.salaIni = Date.now();
+  relojSala(sala, $('ccSalaTiempo'));
   if (st.cumbre && !st.llegada && sala.llegadaPrevia) st.llegada = sala.llegadaPrevia;
   const alto = plats[plats.length - 1].y;
   sala.alCambiar(alCambiarSala);
   sala.alCerrarse(() => cerrarPartida(false));
-  sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; });
+  sala.mover(() => { const i = yo.plat; return { lugar: i, dx: yo.x - xDe(i), dy: yo.enSuelo ? 0 : yo.y - topeDe(i), puntos: st.alturaMax, prog: st.alturaMax / alto, llegada: st.llegada || 0 }; }, dormirOculto);   /* el puesto y los compañeros se mantienen al día aunque la ventana no se vea */
+  /* Podio en la pantalla del estudiante al terminar la competencia o cerrarse la sala */
+  podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel: vel, jugando: () => !terminado && !cerrada, ocupado: () => abierta(),
+    alAbrir() { mirando = true; teclas.clear(); }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
 
 /* ══════════ Final ══════════ */
@@ -556,7 +562,7 @@ function recompensas() {
 let ultimo = performance.now(), corriendo = true, acum = 0;
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
-  if (!pausado && !enCuenta && !cerrada && !document.hidden && !abierta() && !terminado) {
+  if (!pausado && !mirando && !enCuenta && !cerrada && !document.hidden && !abierta() && !terminado) {
     acum += dt; let n = 0;
     while (acum >= PASO && n < 8 && !abierta()) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
@@ -570,7 +576,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ulti
 /* ══════════ Arranque ══════════ */
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
 iniciarSala();
-if (enCuenta) { hud(); await cuentaAtras(x => (x === 'ya' ? sonar.hito : sonar.energia)()); enCuenta = false; teclas.clear(); yo.buffer = 0; st.salaIni = Date.now(); ultimo = performance.now(); }
+if (enCuenta) { hud(); await salidaComun(sala, x => (x === 'ya' ? sonar.hito : sonar.energia)()); enCuenta = false; teclas.clear(); yo.buffer = 0; ultimo = performance.now(); }
 hud(); if (st.poder && E3) E3.poder(st.poder.tipo); hudPoder();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
 else { st.tuto = 0; tutorial(0); }

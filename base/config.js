@@ -14,7 +14,9 @@ export const JUEGO = {
   subtitulo: 'Economía IB',
   rankingMax: 10,                       /* el ranking proyectado muestra solo el top 10 */
   maxPreguntas: 20,
-  sala: { unidad: ' m', regla: 'Gana quien llega antes a la cumbre; hasta entonces, va primero quien está más alto.' },               /* sala en línea (base/sala.js): puntos = altura máxima */
+  sala: { unidad: ' m', regla: 'Gana quien llega antes a la cumbre; hasta entonces, va primero quien está más alto. El reloj es el mismo para todos y no se detiene.',
+    reloj: 'visible', adelanto: 6000, podio: { dir: 'juego/podio/', figuras: ['chispa', 'ahorrin', 'saltarin', 'veloz', 'planeador', 'imanin', 'blindado', 'paracaidista', 'agil', 'rebote'],
+      nombres: { chispa: 'Chispa', ahorrin: 'Ahorrín', saltarin: 'Saltarín', veloz: 'Veloz', planeador: 'Planeador', imanin: 'Imanín', blindado: 'Blindado', paracaidista: 'Paracaidista', agil: 'Ágil', rebote: 'Rebote' } } },               /* sala en línea (base/sala.js): puntos = altura máxima */
   palabraJugador: 'escalador',
   palabraJugadores: 'escaladores',
   /* Desempate después de los aciertos ocultos: mayor altura alcanzada, luego menos caídas */
