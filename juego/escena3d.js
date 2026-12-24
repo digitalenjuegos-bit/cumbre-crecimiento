@@ -7,6 +7,7 @@
    Coordenadas en metros: x a la derecha, y hacia arriba, z hacia la cámara.
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
+import { crearPaisaje } from './altura.js';
 import { crearMovimiento } from './movimiento.js';
 import { M, G, pieza, TINTA, rampa, modelo3d, lote, hay, toonFragil, toon, MAT } from './modelos3d.js';
 import { crearEscalador } from './escalador.js';
@@ -48,6 +49,7 @@ export function crearEscena(canvas) {
   estrellasGeo.setAttribute('position', new THREE.Float32BufferAttribute(ePos, 3));
   const estrellas = new THREE.Points(estrellasGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.6, transparent: true, opacity: 0, depthWrite: false })); scene.add(estrellas);
 
+  const paisaje = crearPaisaje({ scene, camera, abajo: uCielo.abajo.value });   /* ciudad, mar de nubes, luna y aurora según la altura */
   scene.add(new THREE.HemisphereLight('#ffffff', '#8f86b8', 1.15));
   const sol = new THREE.DirectionalLight('#fff8ea', 1.95); sol.position.set(-5, 9, 10); scene.add(sol, sol.target);
 
@@ -414,6 +416,7 @@ export function crearEscena(canvas) {
     cArr.set(ETAPAS[et].cielo[0]); cAba.set(ETAPAS[et].cielo[1]);
     uCielo.arriba.value.lerp(cArr, Math.min(1, dt * 1.5)); uCielo.abajo.value.lerp(cAba, Math.min(1, dt * 1.5));
     estrellas.material.opacity += ((et >= 5 ? (et - 4) * 0.3 : 0) - estrellas.material.opacity) * Math.min(1, dt);
+    { const pl = e.plats || [], cima = pl.length ? pl[pl.length - 1].y : 1; paisaje.mover(dt, { cam, alto: cam.y / Math.max(1, cima), portada: e.portada, equipo: movi.fx.potencia }); }
     fondo.position.y = cam.y * 0.8; fondo.children.forEach(i => { i.position.y += Math.sin(t / 1500 + i.userData.f) * 0.004; });
     halos.forEach(h => { if (h.parent && h.parent.visible !== false) h.scale.setScalar(h.userData.tam * (1 + Math.sin(t / 260 + h.userData.f) * 0.15 * h.userData.latido)); });
     islasEtapa.children.forEach(i => { i.visible = Math.abs(i.position.y - cam.y) < 45 && Math.abs(i.position.x - cam.x) < 70; i.position.y = i.userData.y + Math.sin(t / 1800 + i.userData.f) * 0.3; });
