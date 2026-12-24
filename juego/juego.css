@@ -189,3 +189,11 @@ body.tactil .cc-responder small { display: none; }
 .cc-medidor u { position: absolute; left: 50%; width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%; border: 1.5px solid #fff; transition: bottom 2s linear; } .cc-medidor i { z-index: 1; }
 .cc-otro { position: absolute; left: 0; top: 0; font: 800 12px var(--ev-fuente); color: #1b2540; background: rgba(255,255,255,.82); border: 2px solid; border-radius: 9px; padding: 0 6px; white-space: nowrap; }
 @media (max-width: 600px) { .cc-sala { top: 66px; left: 8px; min-width: 0; padding: 5px 9px; } .cc-sala ol { display: none; } }
+
+/* Suspenso intenso: niebla en el medidor y borde de la pantalla que late cuando está cerca */
+#juego > .cc-peligro { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 1; box-shadow: inset 0 0 150px 40px rgba(46,20,74,.95); animation: ccPeligro .9s ease-in-out infinite; }
+@keyframes ccPeligro { 50% { box-shadow: inset 0 0 110px 14px rgba(46,20,74,.8); } }
+.cc-medidor s { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px; background: linear-gradient(#a58fce, #3c2a5e); text-decoration: none; }
+.cc-medidor s::after { content: '💨'; position: absolute; top: -9px; right: 15px; font-size: 14px; }
+@media (max-width: 600px) { #juego > .cc-peligro { box-shadow: inset 0 0 80px 18px rgba(46,20,74,.95); } }
+@media (prefers-reduced-motion: reduce) { #juego > .cc-peligro { animation: none; } }

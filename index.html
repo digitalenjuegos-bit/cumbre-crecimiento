@@ -41,7 +41,8 @@
       <li><b>Más arriba</b> hay plataformas que se mueven de lado o suben y bajan, otras frágiles que se derrumban como una recesión, objetos que caen y trampolines verdes que te lanzan alto gratis. Recoge los ⚡ que flotan.</li>
       <li><b>Doble salto:</b> en el aire puedes saltar una vez más (gasta 1 ⚡). <b>Racha:</b> dos aciertos seguidos te dan energía extra y un aura dorada.</li>
       <li><b>Personajes:</b> en la portada elige entre 10 escaladores. Cada uno tiene una ventaja y una desventaja; tu docente puede pedir que todos usen a Chispa, el equilibrado.</li>
-      <li><b>Paracaídas:</b> tienes 2 por partida. Si caes al vacío se abre solo y frena la caída: guíalo con ◀ ▶ hasta una plataforma y la caída no cuenta.</li>
+      <li><b>Paracaídas:</b> tienes 2 por partida (1 con suspenso intenso). Si caes al vacío se abre solo y frena la caída: guíalo con ◀ ▶ hasta una plataforma y la caída no cuenta.</li>
+      <li><b>Suspenso:</b> si tu docente lo activa, la 💨 niebla de la recesión sube detrás de ti. Si te alcanza, vuelves a tu último punto guardado y pierdes algo de energía. Se detiene mientras lees las preguntas. Arriba hay menos puntos guardados, y en los últimos metros la torre se derrumba a tu paso.</li>
       <li><b>Superpoderes:</b> con 3 aciertos seguidos aparece un 🎁 regalo más adelante. Tócalo para un poder corto: 🛡️ escudo, 🚀 súper salto, 🧲 imán de energía o 🕊️ alas.</li>
       <li><b>Recompensas:</b> los metros que subes se suman durante el año y desbloquean accesorios para tu escalador (gafas, bufanda, sombrero, capa y corona).</li>
       <li><b>Gana quien acierta más;</b> en empate, quien sube más alto, luego quien tarda menos y luego quien cae menos.</li>
@@ -57,8 +58,9 @@
   <div class="cc-caja cc-izq"><span>Altura: <b id="ccAltura">0 m</b> · <span title="Tiempo de respuesta: lo que tardaste en tus aciertos">Respuestas ⏱ <b id="ccTiempo">0:00</b></span></span><small>Preguntas <b id="ccPreg">0 / 0</b> · <span id="ccEtapa">Etapa 1</span></small></div>
   <div class="cc-caja cc-der"><span class="cc-energia">⚡ <b id="ccEnergia">0</b></span><span class="cc-paraca" title="Paracaídas que te quedan">🪂 <b id="ccParaca">2</b></span>
     <button class="cc-ico" id="ccZoom" type="button" aria-label="Zoom de la cámara">🔍</button><button class="cc-ico" id="ccMudo" type="button" aria-label="Sonido">🔊</button><button class="cc-ico" id="ccPausa" type="button" aria-label="Pausa">⏸</button></div>
-  <div class="cc-medidor" id="ccMedidor" aria-hidden="true"><i id="ccMedidorYo"></i><em>🏁</em></div>
+  <div class="cc-medidor" id="ccMedidor" aria-hidden="true"><s id="ccMedidorNiebla" hidden></s><i id="ccMedidorYo"></i><em>🏁</em></div>
   <div class="cc-sala" id="ccSala" hidden><b id="ccSalaLugar"></b><time id="ccSalaTiempo" class="sala-tiempo" hidden></time><ol id="ccSalaLista"></ol></div>
+  <div class="cc-peligro" id="ccPeligro" aria-hidden="true"></div>
   <div class="cc-guardado" id="ccGuardado"><b>✔ PUNTO GUARDADO</b><small>Si caes, vuelves aquí</small></div>
   <div class="cc-cartel" id="ccCartel" aria-live="polite"><b></b><small></small></div>
   <div class="cc-poder" id="ccPoder" hidden><b></b><span><i></i></span></div>

@@ -21,11 +21,13 @@ function tono(f, dur, { tipo = 'sine', vol = 0.15, a = 0, fin = null } = {}) {
 /* Música de fondo: un bucle alegre y suave, más rápido en las etapas altas */
 let musicaT = null, paso = 0, tempo = 260;
 const MEL = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587], BAJO = [131, 131, 175, 175, 147, 147, 196, 196];
-export function musica(on, etapa = 0) {
-  tempo = Math.max(170, 260 - etapa * 12);
+let tenso = false;
+const MEL_T = [440, 523, 659, 523, 440, 523, 698, 523, 415, 494, 659, 494, 415, 494, 622, 494];   /* últimos metros: en menor y más rápida */
+export function musica(on, etapa = 0, final = false) {
+  tenso = final; tempo = final ? 135 : Math.max(170, 260 - etapa * 12);
   if (!on) { clearTimeout(musicaT); musicaT = null; return; }
   if (musicaT) return;
-  const tic = () => { if (!mudo) { tono(MEL[paso % 16], 0.16, { tipo: 'triangle', vol: 0.025 }); if (paso % 2 === 0) tono(BAJO[(paso / 2) % 8], 0.3, { tipo: 'sine', vol: 0.05 }); }
+  const tic = () => { if (!mudo) { tono((tenso ? MEL_T : MEL)[paso % 16], 0.16, { tipo: 'triangle', vol: tenso ? 0.04 : 0.025 }); if (paso % 2 === 0) tono(BAJO[(paso / 2) % 8], 0.3, { tipo: 'sine', vol: 0.05 }); }
     paso++; musicaT = setTimeout(tic, tempo); };
   tic();
 }
@@ -41,6 +43,9 @@ export const sonar = {
   acierto() { [523, 659, 784].forEach((f, i) => tono(f, 0.16, { tipo: 'triangle', vol: 0.14, a: i * 0.09 })); },
   fallo() { tono(330, 0.18, { tipo: 'triangle', vol: 0.12 }); tono(247, 0.3, { tipo: 'triangle', vol: 0.12, a: 0.15 }); },
   doble() { tono(520, 0.12, { tipo: 'square', vol: 0.05, fin: 1040 }); tono(1040, 0.1, { tipo: 'triangle', vol: 0.06, a: 0.05 }); },
+  latido(d = 3) { const v = 0.12 + 0.12 * Math.max(0, 1 - d / 6); tono(62, 0.12, { vol: v, fin: 45 }); tono(55, 0.14, { vol: v * 0.8, a: 0.15, fin: 40 }); },
+  niebla() { tono(110, 1.1, { tipo: 'sawtooth', vol: 0.05, fin: 70 }); tono(165, 1.1, { tipo: 'triangle', vol: 0.07, fin: 98 }); },
+  temblor() { tono(48, 0.5, { tipo: 'sawtooth', vol: 0.05, fin: 34 }); },
   resorte() { tono(200, 0.35, { tipo: 'sine', vol: 0.18, fin: 900 }); },
   bandera() { [784, 988, 1175].forEach((f, i) => tono(f, 0.12, { tipo: 'square', vol: 0.05, a: i * 0.07 })); },
   cumbre() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tono(f, 0.22, { tipo: 'triangle', vol: 0.13, a: i * 0.1 })); }

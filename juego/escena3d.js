@@ -327,6 +327,25 @@ export function crearEscena(canvas) {
   const lineas = new THREE.Group(); scene.add(lineas);
   for (let k = 0; k < 18; k++) { const l = new THREE.Mesh(G.caja, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); l.scale.set(0.03, 1.4, 0.03); l.userData = { x: (Math.random() - 0.5) * 14, y: (Math.random() - 0.5) * 10, z: Math.random() * 3 }; lineas.add(l); }
 
+  /* Niebla de la recesión: dos cortinas con borde ondulado y unas volutas encima; solo existe en suspenso intenso */
+  let bruma = null;
+  function pintarNiebla(y, t) {
+    if (y == null) { if (bruma) bruma.g.visible = false; return; }
+    if (!bruma) {
+      const g = new THREE.Group(), capa1 = z => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, x0: { value: 0 }, f: { value: z } },
+        vertexShader: 'varying vec2 p; uniform float x0; void main(){ p = vec2(position.x + x0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 p; uniform float t, f; void main(){ float o = sin(p.x * .55 + t * .9 + f) * .35 + sin(p.x * 1.3 - t * 1.3 + f * 2.) * .18; float d = o - p.y; float a = smoothstep(0., 1.6, d) * (f > 0. ? .82 : .95); float r = sin(p.x * .8 + t * .5) * sin(p.y * 1.1 - t * .7) * .06; vec3 c = mix(vec3(.55, .47, .68), vec3(.16, .11, .26), clamp(d / 7., 0., 1.)) + r; gl_FragColor = vec4(c, a); }' });
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(90, 44), m); q.geometry.translate(0, -20, 0); q.position.z = z; q.frustumCulled = false; q.renderOrder = z > 0 ? 5 : 1; g.add(q); return q; };
+      const capas = [capa1(-1.8), capa1(1.5)], vol = [];
+      for (let k = 0; k < 12; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHalo, color: k % 2 ? '#9a86bd' : '#6d5a94', transparent: true, opacity: 0.55, depthWrite: false })); s.renderOrder = 6; g.add(s); vol.push(s); }
+      scene.add(g); bruma = { g, capas, vol };
+    }
+    bruma.g.visible = y > cam.y - 26; if (!bruma.g.visible) return;
+    bruma.g.position.set(cam.x, y, 0);
+    bruma.capas.forEach(q => { q.material.uniforms.t.value = t / 1000; q.material.uniforms.x0.value = cam.x; });
+    bruma.vol.forEach((s, k) => { const x = ((k * 4 + t / 1400 * (k % 2 ? 1 : 1.5) - cam.x) % 48 + 48) % 48 - 24; s.position.set(x, -0.3 + Math.sin(t / 900 + k * 1.7) * 0.45, 1.6); s.scale.set(4.2 + k % 3, 1.9 + (k % 4) * 0.3, 1); });
+  }
+
   /* Textos flotantes en HTML que siguen un punto 3D */
   const capa = document.createElement('div'); capa.className = 'cc-textos'; document.body.append(capa);
   const textos = [];
@@ -460,6 +479,7 @@ export function crearEscena(canvas) {
       if (a.userData.t > 0.45) { scene.remove(a); a.geometry.dispose(); a.material.dispose(); anillos.splice(k, 1); } }
     for (let k = textos.length - 1; k >= 0; k--) { const o = textos[k]; o.t += dt; const p = aPantalla(o.x, o.y + 1.2 + o.t * 1.2, 0.3);
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
+    pintarNiebla(e.niebla, t);
     ponerOtros(e.otros, t);
     renderer.render(scene, camera);
   }

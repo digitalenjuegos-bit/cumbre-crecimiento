@@ -129,13 +129,17 @@ if (E3) E3.accesorio(perfil.accesorio);
 
 const N = sesion.preguntas.length;
 const E_OK = ENERGIA[sesion.ajustes.energia] || ENERGIA.generosa, E_MAL = Math.max(3, Math.round(E_OK / 3));
+/* Suspenso: queda fijo durante toda la partida, igual que el personaje. Una partida guardada sin este dato es de antes: tranquila */
+const INTENSO = (sesion.estadoGuardado ? sesion.estadoGuardado.suspenso : sesion.ajustes.suspenso) === 'intenso';
 /* Altura de la torre: con todo correcto se llega a la cumbre con algo de margen para errores de salto */
 generar(Math.max(30, Math.min(260, Math.round(N * E_OK * 0.9 / 10) * 10)));
+/* Intenso: misma torre, pero desde la etapa 4 solo guardan las nubes (sin banderín verde a mitad de camino) */
+if (INTENSO) plats.forEach((p, i) => { if (p.control && etapaDe(i) >= 3) p.control = false; });
 if (E3) E3.construir(plats, etapaDe);
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
 const soloEquilibrado = sesion.ajustes.personajes === 'equilibrado';
 const elegido = soloEquilibrado ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id;
-let st = Object.assign({ personaje: elegido, fase: 'escalar', x: 0, y: 0, energia: 8 + fisica(elegido).energiaIni, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0, paracaidas: fisica(elegido).paracaidas }, sesion.estadoGuardado || {});
+let st = Object.assign({ personaje: elegido, fase: 'escalar', x: 0, y: 0, energia: 8 + fisica(elegido).energiaIni, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0, suspenso: INTENSO ? 'intenso' : 'tranquilo', paracaidas: fisica(elegido).paracaidas - (INTENSO ? 1 : 0) }, sesion.estadoGuardado || {});
 if (!sesion.estadoGuardado && soloEquilibrado && localStorage.getItem(LS + 'pj') && localStorage.getItem(LS + 'pj') !== 'chispa') setTimeout(() => avisar('En esta evaluación todos juegan con Chispa, el personaje equilibrado.', 4000), 600);
 PJ = fisica(st.personaje);      /* el personaje queda fijo durante toda la partida */
 if (E3) E3.personaje(personaje(st.personaje));
@@ -158,6 +162,8 @@ function hud() {
   $('ccParaca').textContent = st.paracaidas; $('ccParaca').parentElement.classList.toggle('vacia', st.paracaidas === 0);
   $('ccEtapa').textContent = 'Etapa ' + (etapaDe(Math.max(1, yo.plat)) + 1) + ' · ' + ETAPAS[etapaDe(Math.max(1, yo.plat))].nombre;
   $('ccMedidorYo').style.bottom = Math.min(100, 100 * yo.y / plats[plats.length - 1].y) + '%';
+  if (INTENSO) { const g = hayNiebla() ? yo.y - st.niebla : 99; $('ccMedidorNiebla').style.height = hayNiebla() ? Math.max(0, Math.min(100, 100 * st.niebla / plats[plats.length - 1].y)) + '%' : '0'; $('ccMedidorNiebla').hidden = !hayNiebla();
+    $('ccPeligro').style.opacity = lentoT > 0 ? 0.75 : Math.max(0, Math.min(1, (7 - g) / 6)); }
   const quedan = respondidas.size < N; $('ccResponder').hidden = !quedan;
   $('ccResponder').classList.toggle('urgente', quedan && st.energia === 0);
   $('ccMudo').textContent = estaMudo() ? '🔇' : '🔊';
@@ -203,7 +209,7 @@ function responder(p, i) {
 function cerrarPregunta() {
   capa.hidden = true; botonSeguir = null; ultimo = performance.now();
   const bajo = plats[yo.plat]; if (bajo && bajo.temblorT > 0) bajo.temblorT = Math.max(bajo.temblorT, 0.6);
-  respiro();
+  respiro(); nieblaEspera = Math.max(nieblaEspera, 1.5);
   if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 400);
   else if (st.cumbre) finalizar();
 }
@@ -267,15 +273,54 @@ function peligros(dt) {
   });
   caidas = caidas.filter(o => !o.fuera);
 }
+/* ══════════ Suspenso intenso ══════════
+   La niebla de la recesión sube detrás del escalador. Avanza solo dentro de paso(): se detiene al leer una
+   pregunta, en pausa, con la ventana oculta y en el podio. Si lo alcanza, vuelve al último punto guardado con
+   algo menos de energía; nunca termina la partida ni toca la nota. */
+const NIEBLA = { desde: 6, correa: 11, atras: 9, costo: 3 };
+let nieblaEspera = 3, latidoT = 0, quietoT = 0, lentoT = 0, temblorFinalT = 0;
+const hayNiebla = () => INTENSO && st.niebla != null && !st.cumbre;
+function restaurarTorre() { plats.forEach(p => { if (p.cae || p.oculta || p.temblorT > 0) { p.cae = p.oculta = p.temblor = false; p.temblorT = 0; p.caidaY = 0; } }); }
+function niebla(dt) {
+  if (!INTENSO || st.cumbre) return;
+  if (st.niebla == null) { if (yo.plat < NIEBLA.desde || !yo.enSuelo) return;
+    st.niebla = yo.y - NIEBLA.correa; nieblaEspera = 2; sonar.niebla(); cartel('💨 ¡LA NIEBLA DE LA RECESIÓN!', 'Sube detrás de ti: no dejes que te alcance'); return; }
+  quietoT = teclas.size || !yo.enSuelo ? 0 : quietoT + dt;
+  const et = etapaDe(Math.max(1, yo.plat)), dist = yo.y - st.niebla;
+  if (nieblaEspera > 0) nieblaEspera -= dt;
+  else if (dist > NIEBLA.correa) st.niebla += Math.min(6 * dt, dist - NIEBLA.correa);   /* nunca se queda tan atrás que deje de asustar */
+  else if (!(quietoT > 8 && dist < 2.5)) st.niebla += (0.5 + et * 0.07) * dt;   /* si nadie está jugando, espera cerca */
+  latidoT -= dt; if (dist < 6 && latidoT <= 0) { sonar.latido(dist); latidoT = 0.42 + Math.max(0, dist) * 0.1; }
+  if (yo.y < st.niebla) {
+    const pierde = Math.max(0, Math.min(NIEBLA.costo, st.energia - 1)), p = plats[st.piso];
+    st.energia -= pierde; st.caidas++; st.atrapadas = (st.atrapadas || 0) + 1; sonar.caida();
+    restaurarTorre(); yo.x = p.x; yo.y = yo.despegue = topeDe(st.piso); yo.vx = yo.vy = 0; yo.paraca = false; aterrizar(st.piso, yo.y); respiro();
+    st.niebla = yo.y - NIEBLA.atras; nieblaEspera = 3;
+    if (E3) { E3.cara('triste', 1.8); E3.sacudir(1); }
+    avisar('💨 ¡Te alcanzó la recesión! Vuelves a tu último punto guardado' + (pierde ? ' y pierdes ' + pierde + ' ⚡.' : '.'), 3500); pulso(); hud(); guardar();
+  }
+}
+/* Últimos 10 m: tiembla la torre y se derrumba lo que queda atrás (nunca las nubes ni la cumbre) */
+const INI_FINAL = INTENSO ? Math.max(plats.length - 9, plats.findIndex(p => p.y >= plats[plats.length - 1].y - 10)) : Infinity;
+const enFinal = () => INTENSO && !st.cumbre && yo.plat >= INI_FINAL;
+function tramoFinal(i) {
+  if (i < INI_FINAL || i === plats.length - 1) return;
+  if (!st.vioFinal) { st.vioFinal = true; sonar.niebla(); cartel('¡ÚLTIMOS METROS!', 'La torre se derrumba detrás de ti'); if (E3) E3.sacudir(0.9); }
+  for (let j = INI_FINAL; j < i; j++) { const p = plats[j]; if (p.tipo !== 'piso' && !p.control && !p.cae && !p.oculta && !(p.temblorT > 0)) { p.derrumba = true; p.temblorT = 0.35 + (i - j) * 0.1; } }
+}
+
 const topeDe = i => (plats[i].yAhora ?? plats[i].y) - (plats[i].caidaY || 0);
 const xDe = i => plats[i].xAhora ?? plats[i].x;
 function paso(dt) {
-  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt); poderes(dt);
+  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt); poderes(dt); niebla(dt);
+  if (enFinal()) { temblorFinalT -= dt; if (temblorFinalT <= 0) { temblorFinalT = 1.1 + Math.random(); if (E3) E3.sacudir(0.4); sonar.temblor(); } }
+  /* Un instante de cámara lenta en las caídas grandes: deja ver si te salvas */
+  if (yo.enSuelo) yo.lento = false; else if (INTENSO && !yo.lento && !yo.paraca && yo.vy < -9 && yo.despegue - yo.y > 2.6) { yo.lento = true; lentoT = 0.45; }
   /* Plataformas móviles y frágiles */
   plats.forEach(p => {
     if (p.tipo === 'elevador') p.yAhora = p.y + Math.sin(tSim * p.vel + p.fase) * p.ampY;
     if (p.tipo === 'movil') { const nx = p.x + Math.sin(tSim * p.vel + p.fase) * p.amp; p.dx = nx - (p.xAhora ?? nx); p.xAhora = nx; }
-    if (p.tipo === 'fragil') {
+    if (p.tipo === 'fragil' || p.derrumba) {
       if (p.temblorT > 0) { p.temblorT -= dt; p.temblor = true; if (p.temblorT <= 0) { p.temblor = false; p.cae = true; p.caidaY = 0; sonar.crujir(); if (E3) E3.chispear(xDe(plats.indexOf(p)), p.y - 0.3, '#a8743f', 12); } }
       if (p.cae) { p.caidaY += dt * 9; if (p.caidaY > 8) { p.cae = false; p.oculta = true; p.regen = 4; } }
       if (p.oculta) { p.regen -= dt; if (p.regen <= 0) { p.oculta = false; p.caidaY = 0; } }
@@ -330,7 +375,7 @@ function paso(dt) {
         else if (vyAntes > 0 && top > yo.y && top - yo.y <= CORNISA && cerca && top > mejorY) { mejor = i; mejorY = top; } });
       if (mejor >= 0) aterrizar(mejor, mejorY);
       /* Red de seguridad: si cae por debajo de la última nube con bandera, vuelve a ella */
-      else if (yo.y < plats[st.piso].y - 4) { yo.x = plats[st.piso].x; yo.vx = 0; yo.paraca = false; aterrizar(st.piso, plats[st.piso].y); respiro(); }
+      else if (yo.y < plats[st.piso].y - 4) { if (INTENSO) { restaurarTorre(); if (st.niebla != null) { st.niebla = Math.min(st.niebla, plats[st.piso].y - NIEBLA.atras); nieblaEspera = Math.max(nieblaEspera, 2); } } yo.x = plats[st.piso].x; yo.vx = 0; yo.paraca = false; aterrizar(st.piso, plats[st.piso].y); respiro(); }
     }
   }
   if (yo.aplastaT > 0) yo.aplastaT = Math.max(0, yo.aplastaT - dt * 3);
@@ -420,6 +465,7 @@ function aterrizar(i, top) {
   if (i >= 1 && i <= 5) tutorial(i);
   const et = etapaDe(i);
   if (et > st.etapa) { st.etapa = et; sonar.etapa(); cartel('ETAPA ' + (et + 1), ETAPAS[et].nombre); }
+  tramoFinal(i);
   if (i === plats.length - 1 && !st.cumbre) {
     st.cumbre = true; if (sala && !sala.solo && !st.llegada) st.llegada = Math.max(1, Math.round((sala.hora() - sala.inicio) / 1000));   /* el mismo reloj para todos */ sonar.cumbre(); cartel('¡CUMBRE!', 'Llegaste a lo más alto del crecimiento');
     if (E3) for (let k = 0; k < 6; k++) setTimeout(() => { E3.confeti(yo.x + (k % 3 - 1) * 2, yo.y + 1, 70); E3.sacudir(0.4); }, k * 300);
@@ -535,7 +581,7 @@ async function finalizar() {
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   const sg = Math.round(st.tiempoMs / 1000), tSg = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
-    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ['Personaje', personaje(st.personaje).nombre]] });
+    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ...(INTENSO ? [['Veces que te alcanzó la niebla', st.atrapadas || 0]] : []), ['Personaje', personaje(st.personaje).nombre]] });
   recompensas();
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(salaFin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
@@ -563,12 +609,13 @@ let ultimo = performance.now(), corriendo = true, acum = 0;
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
   if (!pausado && !mirando && !enCuenta && !cerrada && !document.hidden && !abierta() && !terminado) {
-    acum += dt; let n = 0;
+    let paso1 = dt; if (lentoT > 0) { lentoT -= dt; paso1 = dt * 0.35; st.tiempoMs += (dt - paso1) * 1000; }   /* el reloj no se frena */
+    acum += paso1; let n = 0;
     while (acum >= PASO && n < 8 && !abierta()) { acum -= PASO; n++; paso(PASO); }
     if (n) hud();
   } else acum = 0;
-  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax, otros: companeros(now) }, now);
-  musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)));
+  if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax, otros: companeros(now), niebla: hayNiebla() ? st.niebla : null }, now);
+  musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)), enFinal());
   if (corriendo) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); else guardar(); });
@@ -581,4 +628,4 @@ hud(); if (st.poder && E3) E3.poder(st.poder.tipo); hudPoder();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
 else { st.tuto = 0; tutorial(0); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
-window.__cc = { sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { INTENSO, NIEBLA, INI_FINAL, enFinal, sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
