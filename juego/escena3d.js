@@ -7,8 +7,11 @@
    Coordenadas en metros: x a la derecha, y hacia arriba, z hacia la cámara.
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
+import { crearMovimiento } from './movimiento.js';
 import { M, G, pieza, TINTA, rampa, modelo3d, lote, hay, toonFragil, toon, MAT } from './modelos3d.js';
 import { crearEscalador } from './escalador.js';
+import { crearTormenta } from './tormenta.js';
+import { crearRecesion } from './recesion.js';
 
 
 export const ETAPAS = [
@@ -31,10 +34,13 @@ export function crearEscena(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
 
   /* Cielo: degradado en una esfera grande que sigue a la cámara */
-  const uCielo = { arriba: { value: new THREE.Color('#6fd0ff') }, abajo: { value: new THREE.Color('#d9f4ff') } };
+  const uCielo = { arriba: { value: new THREE.Color('#6fd0ff') }, abajo: { value: new THREE.Color('#d9f4ff') }, noche: { value: 0 }, destello: { value: 0 }, pant: { value: new THREE.Vector2(1, 1) } };
   const cielo = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: uCielo,
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 arriba; uniform vec3 abajo; varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.45,0.0,1.0); gl_FragColor = vec4(mix(abajo, arriba, t),1.0); }' }));
+    /* noche: 0 = de día (todo el juego) · 1 = noche a la izquierda (portada ancha) · 2 = noche arriba (portada en celular) */
+    fragmentShader: 'uniform vec3 arriba, abajo; uniform float noche, destello; uniform vec2 pant; varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.45,0.0,1.0); vec3 c = mix(abajo, arriba, t);' +
+      ' if (noche > 0.5) { vec2 u = gl_FragCoord.xy / pant; float n = noche < 1.5 ? 1.0 - smoothstep(0.30, 0.56, u.x + sin(u.y * 7.0) * 0.025 - u.y * 0.05) : smoothstep(0.40, 0.66, u.y);' +
+      ' vec3 osc = mix(vec3(0.20, 0.13, 0.36), vec3(0.035, 0.03, 0.12), smoothstep(0.15, 0.95, u.y)) + vec3(0.62, 0.58, 0.95) * destello * (0.35 + 0.5 * u.y); c = mix(c, osc, n); } gl_FragColor = vec4(c, 1.0); }' }));
   scene.add(cielo);
   /* Estrellas que aparecen en las etapas altas */
   const estrellasGeo = new THREE.BufferGeometry(), ePos = [];
@@ -317,10 +323,10 @@ export function crearEscena(canvas) {
     m.position.set(x, y, z); m.scale.setScalar(tam); m.userData = { vx, vy, vz, vida, t: 0, grav, tam, crece, rot: caja ? (Math.random() - 0.5) * 12 : 0 };
     scene.add(m); parts.push(m); if (parts.length > 260) { const o = parts.shift(); scene.remove(o); o.material.dispose(); }
   }
-  function chispear(x, y, color, n, f = 1) { for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2; particula(x, y, 0.3, color, { vx: Math.cos(a) * 2.6 * f, vy: Math.sin(a) * 2.6 * f + 1.5, vz: (Math.random() - 0.5) * 2, tam: 0.06 + Math.random() * 0.04 }); } }
+  function chispear(x, y, color, n, f = 1) { movi.brillo(x, y, color, n, f * 0.8); for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2; particula(x, y, 0.3, color, { vx: Math.cos(a) * 2.6 * f, vy: Math.sin(a) * 2.6 * f + 1.5, vz: (Math.random() - 0.5) * 2, tam: 0.06 + Math.random() * 0.04 }); } }
   function polvo(x, y, fuerza = 1) { for (let k = 0; k < 10 * fuerza; k++) { const s = k % 2 ? 1 : -1; particula(x + s * Math.random() * 0.2, y + 0.05, 0.2 + Math.random() * 0.3, '#ffffff', { vx: s * (1 + Math.random() * 2) * fuerza, vy: Math.random() * 0.8, vida: 0.5, tam: 0.1, grav: 0, crece: 0.25 }); } }
-  function confeti(x, y, n = 60) { const cs = ['#ff4d5a', '#ffd23f', '#4fd1a5', '#5fb8ff', '#b58cff', '#ff9ab8']; for (let k = 0; k < n; k++) particula(x, y, 0.4, cs[k % 6], { vx: (Math.random() - 0.5) * 7, vy: 4 + Math.random() * 5, vz: (Math.random() - 0.5) * 4, vida: 1.8, tam: 0.12, grav: 7, caja: true }); }
-  const anillos = [];
+  function confeti(x, y, n = 60) { movi.gala(x, y, n); const cs = ['#ff4d5a', '#ffd23f', '#4fd1a5', '#5fb8ff', '#b58cff', '#ff9ab8']; for (let k = 0; k < n; k++) particula(x, y, 0.4, cs[k % 6], { vx: (Math.random() - 0.5) * 7, vy: 4 + Math.random() * 5, vz: (Math.random() - 0.5) * 4, vida: 1.8, tam: 0.12, grav: 7, caja: true }); }
+  const anillos = [], movi = crearMovimiento({ scene, renderer, camera, polvo });   /* efectos de movimiento: solo dibujan */
   function anillo(x, y, color = '#7fe0ff') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })); m.position.set(x, y, 0.2); m.rotation.x = Math.PI / 2; m.userData.t = 0; scene.add(m); anillos.push(m); }
 
   /* Líneas de velocidad al caer rápido */
@@ -328,13 +334,39 @@ export function crearEscena(canvas) {
   for (let k = 0; k < 18; k++) { const l = new THREE.Mesh(G.caja, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); l.scale.set(0.03, 1.4, 0.03); l.userData = { x: (Math.random() - 0.5) * 14, y: (Math.random() - 0.5) * 10, z: Math.random() * 3 }; lineas.add(l); }
 
   /* Niebla de la recesión: dos cortinas con borde ondulado y unas volutas encima; solo existe en suspenso intenso */
-  let bruma = null;
-  function pintarNiebla(y, t) {
+  /* Noche de tormenta de la portada: solo existe ahí; al empezar a jugar se quita y vuelve el día */
+  let tormenta = null;
+  function pintarTormenta(e, dt) {
+    if (!e.portada) { if (tormenta) { tormenta.quitar(); tormenta = null; uCielo.noche.value = 0; nubes.forEach(n => n.scale.setScalar(1)); document.documentElement.style.removeProperty('--rayo'); } return; }
+    if (!tormenta) { tormenta = crearTormenta(() => e.trueno?.()); scene.add(tormenta.g); }
+    const ancha = camera.aspect > 1.1, luz = tormenta.animar(dt, 5), an = Math.tan(22.5 * Math.PI / 180) * cam.d * camera.aspect;
+    renderer.getDrawingBufferSize(uCielo.pant.value); uCielo.noche.value = ancha ? 1 : 2; uCielo.destello.value = luz; document.documentElement.style.setProperty('--rayo', luz.toFixed(2));
+    v.set(ancha ? -0.62 : 0, ancha ? 0.86 : 0.56, 0.5).unproject(camera).sub(camera.position); const k = (-5.5 - camera.position.z) / v.z;
+    tormenta.g.position.set(camera.position.x + v.x * k, camera.position.y + v.y * k, -5.5); tormenta.g.scale.setScalar(ancha ? Math.max(0.8, an / 9) : 0.6);
+    /* Las nubes blancas se encogen al entrar en la noche */
+    nubes.forEach(n => { v.copy(n.position).project(camera); n.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(ancha ? v.x : -v.y, ancha ? 0.12 : -0.05, ancha ? 0.42 : 0.25))); });
+  }
+  let bruma = null, monstruo = null, asoma = 0, xMonstruo = 0;
+  /* La Recesión asoma de la niebla cuando está cerca del escalador; en la portada es la villana */
+  function pintarRecesion(e, t, dt) {
+    const s = e.yo, d = e.niebla == null ? 99 : s.y - e.niebla, ver = e.portada || d < 8;
+    if (!ver && asoma < 0.01) { if (monstruo) monstruo.g.visible = false; return; }
+    if (!monstruo) { monstruo = crearRecesion(); scene.add(monstruo.g); xMonstruo = s.x; }
+    const m = monstruo.g; m.visible = true;
+    if (e.portada) { const an = Math.tan(22.5 * Math.PI / 180) * cam.d * camera.aspect, ancha = camera.aspect > 1.1;
+      /* Pantalla ancha: se alza tras la colina, a la izquierda. Celular: se asoma por encima de la tarjeta de inicio */
+      let y = -0.3; if (!ancha) { v.set(0, 1 - 2 * (e.tarjeta || innerHeight * 0.4) / innerHeight, 0.5).unproject(camera).sub(camera.position); y = camera.position.y + v.y * (-3.2 - camera.position.z) / v.z - 1.55; }
+      m.position.set(ancha ? cam.x - an * 1.02 : cam.x, y + Math.sin(t / 1300) * 0.12, -3.2); m.scale.setScalar(ancha ? 1.5 : 1.15); m.rotation.y = ancha ? 0.35 : 0; monstruo.animar(t, ancha ? 0.9 : Math.sin(t / 1900) * 0.7, ancha ? -0.25 : -0.7, 0.55 + Math.sin(t / 1500) * 0.35); return; }
+    asoma += ((d < 8 ? Math.min(1, (8 - d) / 5) : 0) - asoma) * Math.min(1, dt * 2.5); xMonstruo += (s.x - xMonstruo) * Math.min(1, dt * 1.2);
+    m.position.set(xMonstruo, (e.niebla ?? s.y - 9) - 3.6 + asoma * 2.9, -2.4); m.scale.setScalar(0.95); m.rotation.y = 0;
+    monstruo.animar(t, Math.max(-1, Math.min(1, (s.x - xMonstruo) / 3)), 0.8, asoma);
+  }
+  function pintarNiebla(y, t, lim = 999) {
     if (y == null) { if (bruma) bruma.g.visible = false; return; }
     if (!bruma) {
-      const g = new THREE.Group(), capa1 = z => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, x0: { value: 0 }, f: { value: z } },
-        vertexShader: 'varying vec2 p; uniform float x0; void main(){ p = vec2(position.x + x0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying vec2 p; uniform float t, f; void main(){ float o = sin(p.x * .55 + t * .9 + f) * .35 + sin(p.x * 1.3 - t * 1.3 + f * 2.) * .18; float d = o - p.y; float a = smoothstep(0., 1.6, d) * (f > 0. ? .82 : .95); float r = sin(p.x * .8 + t * .5) * sin(p.y * 1.1 - t * .7) * .06; vec3 c = mix(vec3(.55, .47, .68), vec3(.16, .11, .26), clamp(d / 7., 0., 1.)) + r; gl_FragColor = vec4(c, a); }' });
+      const g = new THREE.Group(), capa1 = z => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { lim: { value: 999 }, t: { value: 0 }, x0: { value: 0 }, f: { value: z } },
+        vertexShader: 'varying vec2 p; varying float q; uniform float x0; void main(){ q = position.x; p = vec2(position.x + x0, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 p; varying float q; uniform float t, f, lim; void main(){ float o = sin(p.x * .55 + t * .9 + f) * .35 + sin(p.x * 1.3 - t * 1.3 + f * 2.) * .18; float d = o - p.y; float a = smoothstep(0., 1.6, d) * (f > 0. ? .82 : .95); float r = sin(p.x * .8 + t * .5) * sin(p.y * 1.1 - t * .7) * .06; vec3 c = mix(vec3(.55, .47, .68), vec3(.16, .11, .26), clamp(d / 7., 0., 1.)) + r; gl_FragColor = vec4(c, a * (1. - smoothstep(lim - 6., lim + 4., q))); }' });
         const q = new THREE.Mesh(new THREE.PlaneGeometry(90, 44), m); q.geometry.translate(0, -20, 0); q.position.z = z; q.frustumCulled = false; q.renderOrder = z > 0 ? 5 : 1; g.add(q); return q; };
       const capas = [capa1(-1.8), capa1(1.5)], vol = [];
       for (let k = 0; k < 12; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHalo, color: k % 2 ? '#9a86bd' : '#6d5a94', transparent: true, opacity: 0.55, depthWrite: false })); s.renderOrder = 6; g.add(s); vol.push(s); }
@@ -342,8 +374,8 @@ export function crearEscena(canvas) {
     }
     bruma.g.visible = y > cam.y - 26; if (!bruma.g.visible) return;
     bruma.g.position.set(cam.x, y, 0);
-    bruma.capas.forEach(q => { q.material.uniforms.t.value = t / 1000; q.material.uniforms.x0.value = cam.x; });
-    bruma.vol.forEach((s, k) => { const x = ((k * 4 + t / 1400 * (k % 2 ? 1 : 1.5) - cam.x) % 48 + 48) % 48 - 24; s.position.set(x, -0.3 + Math.sin(t / 900 + k * 1.7) * 0.45, 1.6); s.scale.set(4.2 + k % 3, 1.9 + (k % 4) * 0.3, 1); });
+    bruma.capas.forEach(q => { q.material.uniforms.t.value = t / 1000; q.material.uniforms.x0.value = cam.x; q.material.uniforms.lim.value = lim; });
+    bruma.vol.forEach((s, k) => { const x = ((k * 4 + t / 1400 * (k % 2 ? 1 : 1.5) - cam.x) % 48 + 48) % 48 - 24; s.position.set(x, -0.3 + Math.sin(t / 900 + k * 1.7) * 0.45, 1.6); s.scale.set(4.2 + k % 3, 1.9 + (k % 4) * 0.3, 1); s.visible = x < lim; });
   }
 
   /* Textos flotantes en HTML que siguen un punto 3D */
@@ -479,9 +511,10 @@ export function crearEscena(canvas) {
       if (a.userData.t > 0.45) { scene.remove(a); a.geometry.dispose(); a.material.dispose(); anillos.splice(k, 1); } }
     for (let k = textos.length - 1; k >= 0; k--) { const o = textos[k]; o.t += dt; const p = aPantalla(o.x, o.y + 1.2 + o.t * 1.2, 0.3);
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
-    pintarNiebla(e.niebla, t);
+    pintarNiebla(e.portada ? (camera.aspect > 1.1 ? 1.1 : -1.1) + Math.sin(t / 1700) * 0.15 : e.niebla, t, e.portada && camera.aspect > 1.1 ? -4.2 : 999); pintarRecesion(e, t, dt); pintarTormenta(e, dt);
     ponerOtros(e.otros, t);
+    movi.cuadro(e, s, dt, { yo, cabeza, brazos });
     renderer.render(scene, camera);
   }
-  return { info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { movi, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }

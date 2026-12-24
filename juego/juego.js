@@ -68,13 +68,14 @@ if (!E3) document.body.insertAdjacentHTML('afterbegin', '<p class="cc-sin3d">Est
 generar(80); if (E3) E3.construir(plats, etapaDe);
 const yo = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, enSuelo: true, plat: 0, aplastaT: 0, coyote: 0, buffer: 0, despegue: 0, dobleUsado: false };
 let portada = true, tSim = 0;
+const tarjetaY = () => { const c = document.querySelector('#inicio .ev-card, #inicio .ev-start'); return c ? c.getBoundingClientRect().top : 0; };
 function cuadroPortada(t) {
   if (!portada || !E3) return;
   /* El escalador de la portada salta solo entre el piso y la primera plataforma */
   const fase = (t / 1100) % 2, h = Math.max(0, Math.sin(Math.min(1, fase) * Math.PI)) * 1.6;
   yo.y = h; const asp = innerWidth / innerHeight, anchoMedio = Math.max(12, 6.2 / (0.4142 * asp)) * 0.85 * 0.4142 * asp;   /* medio ancho visible de la portada */
   yo.x = (asp < 0.75 ? 0 : anchoMedio * 0.72) + Math.sin(t / 1800) * 0.4; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
-  E3.render({ portada: true, yo, plats, orbes, etapa: 0, racha: 2, sueloBajo: 0 }, t);
+  E3.render({ portada: true, trueno: sonar.trueno, tarjeta: tarjetaY(), yo, plats, orbes, etapa: 0, racha: 2, sueloBajo: 0 }, t);
   requestAnimationFrame(cuadroPortada);
 }
 requestAnimationFrame(cuadroPortada);

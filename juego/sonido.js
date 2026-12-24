@@ -46,6 +46,11 @@ export const sonar = {
   latido(d = 3) { const v = 0.12 + 0.12 * Math.max(0, 1 - d / 6); tono(62, 0.12, { vol: v, fin: 45 }); tono(55, 0.14, { vol: v * 0.8, a: 0.15, fin: 40 }); },
   niebla() { tono(110, 1.1, { tipo: 'sawtooth', vol: 0.05, fin: 70 }); tono(165, 1.1, { tipo: 'triangle', vol: 0.07, fin: 98 }); },
   temblor() { tono(48, 0.5, { tipo: 'sawtooth', vol: 0.05, fin: 34 }); },
+  /* Trueno: ruido grave que rueda y se apaga. El navegador solo deja sonar después del primer toque o clic */
+  trueno() { if (mudo || !ctx || ctx.state !== 'running') return;
+    const c = ctx, t = c.currentTime + 0.35, d = 2.4, b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), x = b.getChannelData(0); let u = 0;
+    for (let i = 0; i < x.length; i++) { u = (u + 0.03 * (Math.random() * 2 - 1)) / 1.02; const s = i / c.sampleRate; x[i] = u * 6 * Math.exp(-s * 1.7) * (0.65 + 0.35 * Math.sin(s * 17) * Math.sin(s * 7.3)); }
+    const f = c.createBufferSource(), p = c.createBiquadFilter(), g = c.createGain(); f.buffer = b; p.type = 'lowpass'; p.frequency.setValueAtTime(900, t); p.frequency.exponentialRampToValueAtTime(120, t + d); g.gain.value = 0.22; f.connect(p).connect(g).connect(c.destination); f.start(t); },
   resorte() { tono(200, 0.35, { tipo: 'sine', vol: 0.18, fin: 900 }); },
   bandera() { [784, 988, 1175].forEach((f, i) => tono(f, 0.12, { tipo: 'square', vol: 0.05, a: i * 0.07 })); },
   cumbre() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tono(f, 0.22, { tipo: 'triangle', vol: 0.13, a: i * 0.1 })); }
