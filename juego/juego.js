@@ -187,7 +187,7 @@ function abrirPregunta() {
   preguntaPendiente = false; yo.buffer = 0; yo.vx = 0;
   card.textContent = ''; botonSeguir = null;
   const ops = el('div', 'cc-ops');
-  botonesOp = p.options.map((o, i) => { const b = el('button', 'cc-op', 'ABCD'[i] + '.  ' + o); b.type = 'button'; b.addEventListener('click', () => responder(p, i)); ops.append(b); return b; });
+  botonesOp = p.options.map((o, i) => { const b = el('button', 'cc-op'); b.append(el('b', 'cc-letra', 'ABCD'[i]), el('span', null, ' ' + o)); b.type = 'button'; b.addEventListener('click', () => responder(p, i)); ops.append(b); return b; });
   card.append(vel.reloj(p.pos), el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'cc-q', p.q), ops);
   capa.hidden = false; teclas.clear();
 }
