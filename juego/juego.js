@@ -115,12 +115,12 @@ $('ccPjListo').addEventListener('click', () => { $('ccPjCapa').hidden = true; if
 $('ccComoCerrar').addEventListener('click', () => { $('ccComoCapa').hidden = true; });
 
 /* ══════════ Inicio (la base) ══════════ */
-let pausado = false;
+let estabaEnPausa = false, pausado = false;
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
   reglasExtra: 'Cada salto gasta 1 ⚡ de energía. Para recargar, responde preguntas: si aciertas ganas mucha energía y si fallas, poca. Escala la torre lo más alto que puedas; si caes, vuelves a la última nube con bandera.',
-  alAbrirDocente: () => { pausado = true; },
-  alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
+  alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
+  alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
 const sala = sesion.tarea ? null : await entrarSala({ sesion, personaje: sesion.estadoGuardado ? sesion.estadoGuardado.personaje : sesion.ajustes.personajes === 'equilibrado' ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id });
