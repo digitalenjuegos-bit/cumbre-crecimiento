@@ -192,7 +192,9 @@ function hudAtaques() {
   if (clave !== atqAntes) { atqAntes = clave;
     b.hidden = !on; $('juego').classList.toggle('con-ataques', on); if (on) { b.classList.toggle('listo', atq.listos > 0); b.querySelector('b').textContent = atq.listos ? A.ico + ' ATACAR' + (atq.listos > 1 ? ' ×' + atq.listos : '') : '⚔ ATAQUE'; b.querySelector('small').textContent = (atq.listos ? A.txt : 'Se gana con 2 aciertos seguidos') + ' · 🛡️ ' + atq.escudo; b.setAttribute('aria-label', atq.listos ? 'Atacar: ' + A.nombre : 'Sin ataques todavía'); }
     caja.hidden = !X; $('ccBloquear').hidden = !(al && al.escudo); document.body.dataset.efecto = ef ? ef.tipo : '';
-    if (X) { const flecha = X === ATAQUES.viento || X === GOLPES.soplido ? ((al || ef).dir > 0 ? ' ▶' : ' ◀') : ''; caja.classList.toggle('viene', !!al); caja.querySelector('b').textContent = (al ? '⚠ ' : '') + X.ico + ' ' + X.nombre + flecha; caja.querySelector('small').textContent = al ? X.aviso : X.durante ? X.durante : X === ATAQUES.viento ? 'Muévete en contra o espera sin saltar' : X === ATAQUES.nube ? 'Cada salto cuesta el doble' : 'Frena antes de llegar al borde'; } }
+    if (X) { const flecha = X === ATAQUES.viento || X === GOLPES.soplido ? ((al || ef).dir > 0 ? ' ▶' : ' ◀') : ''; caja.classList.toggle('viene', !!al);
+      /* Los dos primeros avisos de cada golpe de La Recesión se explican; después basta el ícono con la barra */
+      const mini = GOLPES[(al || ef).tipo] === X && (st.avisos || {})[(al || ef).tipo] > 2; caja.classList.toggle('mini', mini); caja.setAttribute('aria-label', X.nombre); caja.querySelector('b').textContent = (al ? '⚠ ' : '') + X.ico + (mini ? '' : ' ' + X.nombre) + flecha; caja.querySelector('small').textContent = al ? X.aviso : X.durante ? X.durante : X === ATAQUES.viento ? 'Muévete en contra o espera sin saltar' : X === ATAQUES.nube ? 'Cada salto cuesta el doble' : 'Frena antes de llegar al borde'; } }
   if (X) caja.querySelector('i').style.width = Math.max(0, (al || ef).resta * 100) + '%';
 }
 /* ══════════ Tiempo máximo de escalada ══════════
@@ -341,7 +343,7 @@ let cubre = null, llegadaT = 0, aturdidoT = 0;
 /* Lo que se oscurece: noche cerrada cuando está cerca, algo menos si la dejas atrás */
 const cuantaNoche = () => !INTENSO || st.niebla == null ? 0 : st.cumbre ? 0.35 : llegadaT > 0 ? 1 : 0.72 + 0.28 * Math.max(0, Math.min(1, (11 - (yo.y - st.niebla)) / 5));
 const villana = INTENSO ? crearVillana({ yo, lugar: i => ({ x: xDe(i), y: topeDe(i) }), escudo: () => !!tiene('escudo'),
-  alAviso() { sonar.alerta(); hudAtaques(); },
+  alAviso(a) { const v = st.avisos ||= {}; v[a.tipo] = (v[a.tipo] || 0) + 1; sonar.alerta(); hudAtaques(); },
   alGolpe(g) {
     if (g.tipo === 'soplido') { sonar.rafaga(); if (g.dio && E3) { E3.ataque('viento', g.dir); E3.sacudir(0.3); } }
     else { sonar.rayo(); if (E3) { E3.rayo(g.x, g.y); E3.sacudir(g.dio ? 0.8 : 0.35); }

@@ -342,35 +342,47 @@ export function crearEscena(canvas) {
 
   /* Niebla de la recesión: dos cortinas con borde ondulado y unas volutas encima; solo existe en suspenso intenso */
   /* Noche de tormenta de la portada: solo existe ahí; al empezar a jugar se quita y vuelve el día */
-  let tormenta = null;
+  let tormenta = null, luzPortada = 0;
   function pintarTormenta(e, dt) {
     if (!e.portada) { if (tormenta) { tormenta.quitar(); tormenta = null; uCielo.noche.value = 0; nubes.forEach(n => n.scale.setScalar(1)); document.documentElement.style.removeProperty('--rayo'); } return; }
     if (!tormenta) { tormenta = crearTormenta(() => e.trueno?.()); scene.add(tormenta.g); }
     const ancha = camera.aspect > 1.1, luz = tormenta.animar(dt, 5), an = Math.tan(22.5 * Math.PI / 180) * cam.d * camera.aspect;
-    renderer.getDrawingBufferSize(uCielo.pant.value); uCielo.noche.value = ancha ? 1 : 2; uCielo.destello.value = luz; document.documentElement.style.setProperty('--rayo', luz.toFixed(2));
+    renderer.getDrawingBufferSize(uCielo.pant.value); uCielo.noche.value = ancha ? 1 : 2; uCielo.destello.value = luzPortada = luz; document.documentElement.style.setProperty('--rayo', luz.toFixed(2));
     v.set(ancha ? -0.62 : 0, ancha ? 0.86 : 0.56, 0.5).unproject(camera).sub(camera.position); const k = (-5.5 - camera.position.z) / v.z;
     tormenta.g.position.set(camera.position.x + v.x * k, camera.position.y + v.y * k, -5.5); tormenta.g.scale.setScalar(ancha ? Math.max(0.8, an / 9) : 0.6);
     /* Las nubes blancas se encogen al entrar en la noche */
     nubes.forEach(n => { v.copy(n.position).project(camera); n.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(ancha ? v.x : -v.y, ancha ? 0.12 : -0.05, ancha ? 0.42 : 0.25))); });
   }
-  let pres = 0, bruma = null, monstruo = null, asoma = 0, xMonstruo = 0;
+  let pres = 0, bruma = null, monstruo = null, asoma = 0, xMonstruo = 0, lanzaT = 0, alza = 0, corriente = null;
+  const lanzarRayo = (x, y) => { lanzaT = 0.75; noche.caer(x, y); };
   /* La Recesión asoma de la niebla cuando está cerca del escalador; en la portada es la villana */
   function pintarRecesion(e, t, dt) {
-    const s = e.yo, d = e.niebla == null ? 99 : s.y - e.niebla, vi = e.portada ? null : e.villana, ver = e.portada || d < 8 || !!(vi && vi.presente) || pres > 0.01;
-    if (!ver && asoma < 0.01) { if (monstruo) monstruo.g.visible = false; return; }
+    const s = e.yo, d = e.niebla == null ? 99 : s.y - e.niebla, vi = e.portada ? null : e.villana, ver = e.portada || d < 8 || !!(vi && vi.presente) || pres > 0.01 || lanzaT > 0;
+    if (!ver && asoma < 0.01) { if (monstruo) monstruo.g.visible = false; if (corriente) corriente.visible = false; return; }
     if (!monstruo) { monstruo = crearRecesion(); scene.add(monstruo.g); xMonstruo = s.x; }
     const m = monstruo.g; m.visible = true;
     if (e.portada) { const an = Math.tan(22.5 * Math.PI / 180) * cam.d * camera.aspect, ancha = camera.aspect > 1.1;
       /* Pantalla ancha: se alza tras la colina, a la izquierda. Celular: se asoma por encima de la tarjeta de inicio */
       let y = -0.3; if (!ancha) { v.set(0, 1 - 2 * (e.tarjeta || innerHeight * 0.4) / innerHeight, 0.5).unproject(camera).sub(camera.position); y = camera.position.y + v.y * (-3.2 - camera.position.z) / v.z - 1.55; }
-      m.position.set(ancha ? cam.x - an * 1.02 : cam.x, y + Math.sin(t / 1300) * 0.12, -3.2); m.scale.setScalar(ancha ? 1.5 : 1.15); m.rotation.y = ancha ? 0.35 : 0; monstruo.animar(t, ancha ? 0.9 : Math.sin(t / 1900) * 0.7, ancha ? -0.25 : -0.7, 0.55 + Math.sin(t / 1500) * 0.35); return; }
+      m.position.set(ancha ? cam.x - an * 1.02 : cam.x, y + Math.sin(t / 1300) * 0.12, -3.2); m.scale.setScalar(ancha ? 1.5 : 1.15); m.rotation.y = ancha ? 0.35 : 0; monstruo.animar(t, ancha ? 0.9 : Math.sin(t / 1900) * 0.7, ancha ? -0.25 : -0.7, 0.55 + Math.sin(t / 1500) * 0.35, { rayo: luzPortada > 0.35 ? 1 : 0, izq: ancha }); if (corriente) corriente.visible = false; return; }
     asoma += ((d < 8 ? Math.min(1, (8 - d) / 5) : 0) - asoma) * Math.min(1, dt * 2.5); xMonstruo += (s.x - xMonstruo) * Math.min(1, dt * 1.2);
     /* Al llegar y al atacar se alza por el borde de abajo; para soplar se pone del lado del viento e infla el cuerpo */
-    pres += ((vi && vi.presente ? 1 : 0) - pres) * Math.min(1, dt * 3.2); const sop = vi && vi.aviso && vi.aviso.tipo === 'soplido' ? 1 - vi.aviso.resta : 0, an = Math.tan(22.5 * Math.PI / 180) * (cam.d + 2.4);
+    lanzaT = Math.max(0, lanzaT - dt); pres += ((vi && vi.presente || lanzaT > 0 ? 1 : 0) - pres) * Math.min(1, dt * 3.2); const av = vi && vi.aviso, carga = av && av.tipo === 'soplido' ? Math.min(1, (1 - av.resta) * 1.5) : 0, sopla = vi && vi.dir && !av ? 1 : 0, ray = av && av.tipo === 'rayo' ? 1 - av.resta : 0, an = Math.tan(22.5 * Math.PI / 180) * (cam.d + 2.4);
     if (vi && vi.dir) xMonstruo += (s.x - vi.dir * Math.min(4.6, an * camera.aspect * 0.6) - xMonstruo) * Math.min(1, dt * 4);
-    const yN = (e.niebla ?? s.y - 9) - 3.6 + asoma * 2.9, yA = cam.y - an - 0.5 + (camera.aspect < 0.75 ? 2.6 : 0);
-    m.position.set(xMonstruo, yN + Math.max(0, yA - yN) * pres, -2.4); m.scale.set(0.95 * (1 + sop * 0.28), 0.95 * (1 + sop * 0.12), 0.95); m.rotation.y = 0;
-    monstruo.animar(t, Math.max(-1, Math.min(1, (s.x - xMonstruo) / 3)), 0.8, Math.max(asoma, pres));
+    const yN = (e.niebla ?? s.y - 9) - 3.6 + asoma * 2.9, yA = cam.y - an - 0.5 + (camera.aspect < 0.75 ? 2.6 : 0) + (alza += ((carga || sopla || ray || lanzaT > 0 ? 0.95 : 0) - alza) * Math.min(1, dt * 5));
+    m.position.set(xMonstruo, yN + Math.max(0, yA - yN) * pres, -2.4); m.scale.setScalar(0.95); m.rotation.y = 0;
+    monstruo.animar(t, Math.max(-1, Math.min(1, (s.x - xMonstruo) / 3)), 0.8, Math.max(asoma, pres), { carga, sopla, rayo: ray, lanza: lanzaT > 0.3 ? 1 : 0, lado: vi ? vi.dir : 0 });
+    pintarCorriente(sopla, s, t, dt);
+  }
+  /* El soplido: corriente de aire que sale de la boca y alcanza al escalador. La malla mide 1 de largo y se abre hacia el final */
+  function pintarCorriente(sopla, s, t, dt) {
+    if (!corriente) { if (!sopla) return; const n = 20, p = [], uv = [], ix = []; for (let k = 0; k <= n; k++) { const a = k / n, h = 0.2 + Math.pow(a, 0.7) * 1.9; p.push(a, h, 0, a, -h, 0); uv.push(a, 1, a, 0); if (k) { const b = k * 2; ix.push(b - 2, b - 1, b, b - 1, b + 1, b); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+      corriente = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 }, l: { value: 1 } },
+        vertexShader: 'varying vec2 q; uniform float t; void main(){ q = uv; vec3 p = position; p.y += sin(p.x * 5. - t * 7.) * .3 * p.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+        fragmentShader: 'varying vec2 q; uniform float t, k, l; float h(float n){ return fract(sin(n * 91.7) * 437.5); } float capa(float n, float s, float v){ float y = q.y * n + sin(q.x * 5. - t * 5. + s) * .5, c = floor(y), f = abs(fract(y) - .5) * 2., r = h(c + s), x = fract(q.x * l * .11 - t * (v + r * .8) + r * 7.); float cola = smoothstep(0., .75, x) * smoothstep(1., .93, x); return step(.22, r) * cola * smoothstep(.16 + .4 * cola, .0, f); } void main(){ float borde = smoothstep(0., .3, q.y) * smoothstep(1., .7, q.y), r = capa(5., 0., 1.3) + .7 * capa(8., 3., 1.8); float a = (borde * .3 + r * .95 * borde) * smoothstep(1., .45, q.x) * smoothstep(0., .12, q.x) * k; gl_FragColor = vec4(mix(vec3(.74, .70, 1.), vec3(.97, .97, 1.), min(1., r)), a); }' })); corriente.renderOrder = 4; corriente.frustumCulled = false; scene.add(corriente); }
+    const u = corriente.material.uniforms; u.k.value += ((sopla ? 1 : 0) - u.k.value) * Math.min(1, dt * 9); u.t.value = (t / 1000) % 1000; corriente.visible = u.k.value > 0.02; if (!corriente.visible) return;
+    monstruo.boca(v); const dx = s.x - v.x, dy = s.y + 0.5 - v.y, l = Math.hypot(dx, dy) * 1.55 + 1.5; u.l.value = l; corriente.position.set(v.x, v.y, -0.75); corriente.rotation.z = Math.atan2(dy, dx); corriente.scale.set(l, 1, 1);
   }
   function pintarNiebla(y, t, lim = 999) {
     if (y == null) { if (bruma) bruma.g.visible = false; return; }
@@ -542,5 +554,5 @@ export function crearEscena(canvas) {
     movi.cuadro(e, s, dt, { yo, cabeza, brazos });
     renderer.render(scene, camera);
   }
-  return { movi, rayo: noche.caer, fiesta: () => cima.fiesta(), ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { movi, rayo: lanzarRayo, fiesta: () => cima.fiesta(), ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }
