@@ -19,6 +19,7 @@ import { crearRetratos } from './retratos3d.js';
 import { crearEscena, ETAPAS, FORMAS } from './escena3d.js';
 import * as PF from './perfil.js';
 import { PERSONAJES, personaje, fisica } from './personajes.js';
+import { crearAtaques, ATAQUES } from './ataques.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -149,6 +150,12 @@ yo.x = st.x; yo.y = st.y; yo.vx = yo.vy = 0; yo.enSuelo = true; yo.plat = st.pis
 let mirando = false;   /* el podio está a la vista: la escalada espera */
 let cerrada = false, terminado = false, enCuenta = !!(sala && sala.salida);   /* enCuenta: 3-2-1 de la sala, nadie se mueve ni responde */
 const guardar = () => { if (terminado) return; st.x = +yo.x.toFixed(2); st.y = +yo.y.toFixed(2); sesion.guardarEstado(st); };
+/* Ataques entre escaladores (ataques.js): solo en la sala y si el docente los prende. No tocan la nota */
+const atq = sala && !sala.solo ? crearAtaques({ sala, st, guardar, avisar: (t, ms) => avisar(t, ms), alCambiar: () => hudAtaques(), conEscudoPoder: () => !!tiene('escudo'),
+  alAlerta() { sonar.alerta(); if (E3) E3.cara('triste', 1); },
+  alLlegar(t, dir) { (t === 'viento' ? sonar.rafaga : t === 'nube' ? sonar.niebla : sonar.hielo)(); if (E3) { E3.ataque(t, dir); E3.sacudir(0.35); } },
+  alAcabar() { if (E3) E3.ataque(null); },
+  alBloquear() { sonar.hito(); avisar('🛡️ ¡Lo bloqueaste!', 2200); if (E3) { E3.anillo(yo.x, yo.y + 0.6, '#5fd3ff'); E3.chispear(yo.x, yo.y + 0.6, '#5fd3ff', 18, 1.2); E3.cara('feliz', 1.5); } } }) : null;
 const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, nunca para la nota */
 $('ccTiempo').parentElement.hidden = !vel.activa;
 
@@ -168,6 +175,18 @@ function hud() {
   const quedan = respondidas.size < N; $('ccResponder').hidden = !quedan;
   $('ccResponder').classList.toggle('urgente', quedan && st.energia === 0);
   $('ccMudo').textContent = estaMudo() ? '🔇' : '🔊';
+  if (atq) hudAtaques();
+}
+/* Botón de ataque, alerta con escudo y lo que dura el efecto */
+let atqAntes = '';
+function hudAtaques() {
+  const on = !!(atq && atq.activo && !terminado && !cerrada), al = on && atq.alerta, ef = on && atq.efecto, b = $('ccAtaque'), caja = $('ccAlerta'), A = on && ATAQUES[atq.siguiente()], X = (al || ef) && ATAQUES[(al || ef).tipo];
+  const clave = [on, on && atq.listos, on && atq.escudo, al && al.tipo, ef && ef.tipo, A && A.nombre].join();
+  if (clave !== atqAntes) { atqAntes = clave;
+    b.hidden = !on; $('juego').classList.toggle('con-ataques', on); if (on) { b.classList.toggle('listo', atq.listos > 0); b.querySelector('b').textContent = atq.listos ? A.ico + ' ATACAR' + (atq.listos > 1 ? ' ×' + atq.listos : '') : '⚔ ATAQUE'; b.querySelector('small').textContent = (atq.listos ? A.txt : 'Se gana con 2 aciertos seguidos') + ' · 🛡️ ' + atq.escudo; b.setAttribute('aria-label', atq.listos ? 'Atacar: ' + A.nombre : 'Sin ataques todavía'); }
+    caja.hidden = !X; $('ccBloquear').hidden = !(al && al.escudo); document.body.dataset.efecto = ef ? ef.tipo : '';
+    if (X) { const flecha = X === ATAQUES.viento ? ((al || ef).dir > 0 ? ' ▶' : ' ◀') : ''; caja.classList.toggle('viene', !!al); caja.querySelector('b').textContent = (al ? '⚠ ' : '') + X.ico + ' ' + X.nombre + flecha; caja.querySelector('small').textContent = al ? X.aviso : X === ATAQUES.viento ? 'Muévete en contra o espera sin saltar' : X === ATAQUES.nube ? 'Cada salto cuesta el doble' : 'Frena antes de llegar al borde'; } }
+  if (X) caja.querySelector('i').style.width = Math.max(0, (al || ef).resta * 100) + '%';
 }
 let avisoT = 0;
 function avisar(txt, ms = 2600) { const a = $('ccAviso'); a.textContent = txt; a.classList.add('show'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('show'), ms); }
@@ -196,12 +215,14 @@ function responder(p, i) {
   const r = vel.contar(() => sesion.responder(p.pos, i)); respondidas.add(p.pos);
   st.racha = r.ok ? st.racha + 1 : 0; if (E3) E3.cara(r.ok ? 'feliz' : 'triste', 2);
   if (r.ok && st.racha % 3 === 0) ponerRegalo();
+  const ataque = r.ok && atq ? atq.acierto(st.racha) : null;
   const extraRacha = st.racha >= 2 ? Math.min(3, st.racha - 1) : 0;
   const gana = (r.ok ? E_OK : E_MAL) + extraRacha; st.energia += gana; pulso();
   if (E3) { if (r.ok) { E3.confeti(yo.x, yo.y + 1, 30); E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); } }
   (r.ok ? sonar.acierto : sonar.fallo)();
   botonesOp.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
   card.append(el('p', 'cc-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Ganas ' + gana + ' ⚡ de energía.' + (extraRacha ? ' 🔥 Racha de ' + st.racha + ': +' + extraRacha + ' extra.' : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '. Ganas solo ' + gana + ' ⚡.'));
+  if (ataque) card.append(el('p', 'cc-fb ataque', '⚔ Ganaste un ataque: ' + ataque.ico + ' ' + ataque.nombre.toLowerCase() + '.'));
   if (r.explicacion) card.append(el('p', 'cc-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'); botonSeguir = el('button', 'ev-btn verde', respondidas.size < N ? 'A ESCALAR ▸' : 'ÚLTIMO TRAMO ▸'); botonSeguir.type = 'button';
   botonSeguir.addEventListener('click', cerrarPregunta); fila.append(botonSeguir); card.append(fila);
@@ -210,7 +231,7 @@ function responder(p, i) {
 function cerrarPregunta() {
   capa.hidden = true; botonSeguir = null; ultimo = performance.now();
   const bajo = plats[yo.plat]; if (bajo && bajo.temblorT > 0) bajo.temblorT = Math.max(bajo.temblorT, 0.6);
-  respiro(); nieblaEspera = Math.max(nieblaEspera, 1.5);
+  respiro(); nieblaEspera = Math.max(nieblaEspera, 1.5); if (atq) atq.calmar(1.5);
   if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 400);
   else if (st.cumbre) finalizar();
 }
@@ -230,6 +251,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { alternarMudo(); hud(); return; }
   if (e.code === 'KeyZ') { cambiarZoom(); return; }
   if (e.code === 'KeyP') { alternarPausa(); return; }
+  if (atq && atq.activo && !e.repeat && !pausado && !mirando) { if (e.code === 'KeyX') { e.preventDefault(); atq.lanzar(); return; } if (e.code === 'KeyC') { e.preventDefault(); atq.bloquear(); return; } }
   const a = MAPA[e.code]; if (!a) return;
   e.preventDefault(); if (a === 'saltar' && !teclas.has('saltar')) yo.buffer = 0.12; teclas.add(a);
 });
@@ -244,6 +266,8 @@ document.querySelectorAll('#ccTactil button').forEach(b => {
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 });
 $('ccResponder').addEventListener('click', abrirPregunta);
+/* pointerdown: en celular el otro pulgar suele estar en el salto. El clic de teclado (detail 0) también vale */
+[['ccAtaque', 'lanzar'], ['ccBloquear', 'bloquear']].forEach(([id, f]) => { const usar = e => { e.preventDefault(); if (atq && !pausado && !mirando && !abierta()) atq[f](); }; $(id).addEventListener('pointerdown', usar); $(id).addEventListener('click', e => { if (e.detail === 0) usar(e); }); });
 $('ccMudo').addEventListener('click', () => { alternarMudo(); hud(); });
 function cambiarZoom() { if (E3) avisar('Cámara: ' + E3.zoom(), 1200); }
 $('ccZoom').addEventListener('click', cambiarZoom);
@@ -255,7 +279,7 @@ let quietoSinEnergia = 0, guardarT = 0;
 /* Objetos que caen desde la etapa 3: más seguidos en cada etapa; un aviso rojo marca dónde caerán */
 let caidas = [], caidaT = 4, caidaId = 0;
 /* Tras una pregunta o una caída, nada cae encima durante 1,5 s */
-function respiro() { caidas = caidas.filter(o => o.y < yo.y - 1 || Math.abs(o.x - yo.x) > 3); caidaT = Math.max(caidaT, 1.5); }
+function respiro() { if (atq) atq.calmar(2); caidas = caidas.filter(o => o.y < yo.y - 1 || Math.abs(o.x - yo.x) > 3); caidaT = Math.max(caidaT, 1.5); }
 const adelante = () => { const n = plats[Math.min(plats.length - 1, yo.plat + 1)]; return (n.xAhora ?? n.x) >= yo.x ? 1 : -1; };
 function peligros(dt) {
   const et = etapaDe(Math.max(1, yo.plat));
@@ -313,7 +337,7 @@ function tramoFinal(i) {
 const topeDe = i => (plats[i].yAhora ?? plats[i].y) - (plats[i].caidaY || 0);
 const xDe = i => plats[i].xAhora ?? plats[i].x;
 function paso(dt) {
-  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt); poderes(dt); niebla(dt);
+  tSim += dt; st.tiempoMs += dt * 1000; peligros(dt); poderes(dt); niebla(dt); if (atq) atq.paso(dt);
   if (enFinal()) { temblorFinalT -= dt; if (temblorFinalT <= 0) { temblorFinalT = 1.1 + Math.random(); if (E3) E3.sacudir(0.4); sonar.temblor(); } }
   /* Un instante de cámara lenta en las caídas grandes: deja ver si te salvas */
   if (yo.enSuelo) yo.lento = false; else if (INTENSO && !yo.lento && !yo.paraca && yo.vy < -9 && yo.despegue - yo.y > 2.6) { yo.lento = true; lentoT = 0.45; }
@@ -330,7 +354,8 @@ function paso(dt) {
   });
   const dir = (teclas.has('der') ? 1 : 0) - (teclas.has('izq') ? 1 : 0);
   if (dir) yo.dir = dir;
-  const acel = yo.enSuelo ? (dir && dir * yo.vx < 0 ? 70 : dir ? 42 : 42 * PJ.frenado) : (yo.paraca ? 34 : 26) * PJ.aire;
+  const hielo = atq && atq.tiene('hielo') && !tiene('escudo');
+  const acel = yo.enSuelo ? (hielo ? (dir ? 15 : 4) : dir && dir * yo.vx < 0 ? 70 : dir ? 42 : 42 * PJ.frenado) : (yo.paraca ? 34 : 26) * PJ.aire;
   yo.vx += Math.max(-acel * dt, Math.min(acel * dt, dir * VMAX * PJ.vmax - yo.vx));
   sueloT = yo.enSuelo ? sueloT + dt : 0;
   if (preguntaPendiente && sueloT >= 0.2) { abrirPregunta(); if (abierta()) return; }
@@ -342,11 +367,11 @@ function paso(dt) {
     const doble = !(yo.coyote > 0);
     yo.buffer = 0;
     const gratis = tiene('alas') || tiene('super');
-    const costo = doble && !tiene('alas') ? PJ.dobleCosto : 1;
+    const costo = doble && !tiene('alas') ? PJ.dobleCosto : 1, cobra = atq && atq.tiene('nube') ? Math.min(st.energia, costo * 2) : costo;   /* la inflación nunca impide un salto que se podía pagar */
     const ahorra = !gratis && PJ.ahorro && ((st.saltosPagados || 0) + 1) % PJ.ahorro === 0;
     if (st.energia >= costo || gratis || ahorra) {
       if (ahorra) { st.saltosPagados = 0; if (E3) E3.texto(yo.x, yo.y + 0.6, '¡Gratis!'); }
-      else if (!gratis) { st.energia -= costo; st.saltosPagados = (st.saltosPagados || 0) + 1; } yo.enSuelo = false; yo.coyote = 0; yo.paraca = false;
+      else if (!gratis) { st.energia -= cobra; if (cobra > costo && E3) E3.texto(yo.x, yo.y + 0.6, '−' + cobra + ' ⚡', 'mal'); st.saltosPagados = (st.saltosPagados || 0) + 1; } yo.enSuelo = false; yo.coyote = 0; yo.paraca = false;
       if (doble && tiene('alas')) { yo.vy = Math.max(yo.vy, 4.5); yo.aleteo = 0.35; yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2, '#ffffff'); }
       else if (doble) { yo.vy = DOBLE * PJ.doble * (tiene('super') ? 1.25 : 1); yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
       else { yo.vy = SALTO * PJ.salto * (tiene('super') ? 1.3 : 1); yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6);
@@ -359,6 +384,8 @@ function paso(dt) {
   /* Encima de una plataforma móvil, el escalador viaja con ella */
   if (yo.enSuelo && plats[yo.plat] && plats[yo.plat].dx) yo.x += plats[yo.plat].dx;
   yo.x += yo.vx * dt;
+  /* Ráfaga: se resiste con la tecla contraria. En el suelo arrastra hasta el borde, pero no tumba a quien espera quieto */
+  if (atq && atq.tiene('viento')) { const e = atq.efecto; if (e) { const nx = yo.x + e.dir * (yo.enSuelo ? 1.6 : 2.2) * dt, p = plats[yo.plat]; if (!yo.enSuelo || (p && Math.abs(nx - xDe(yo.plat)) <= p.w / 2)) yo.x = nx; } }
   if (yo.enSuelo) {
     const p = plats[yo.plat];
     if (!p || p.oculta || p.cae || Math.abs(yo.x - xDe(yo.plat)) > p.w / 2 + 0.22) { yo.enSuelo = false; yo.despegue = yo.y; }
@@ -521,6 +548,7 @@ function sueloBajo() {
 const otros = new Map(); let salaFin = null;
 const posDe = m => { const i = Math.min(plats.length - 1, m.lugar); return { x: xDe(i) + m.dx, y: topeDe(i) + m.dy }; };
 function alCambiarSala(s) {
+  if (atq) atq.alLeer(s);
   const caja = $('ccSala'), ahora = performance.now(), vistos = new Set();
   const lista = s ? s.jugadores : [];
   lista.forEach(j => {
@@ -629,4 +657,4 @@ hud(); if (st.poder && E3) E3.poder(st.poder.tipo); hudPoder();
 if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) + ' m de altura.');
 else { st.tuto = 0; tutorial(0); }
 if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
-window.__cc = { INTENSO, NIEBLA, INI_FINAL, enFinal, sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { atq, INTENSO, NIEBLA, INI_FINAL, enFinal, sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */

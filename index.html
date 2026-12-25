@@ -44,10 +44,11 @@
       <li><b>Paracaídas:</b> tienes 2 por partida (1 con suspenso intenso). Si caes al vacío se abre solo y frena la caída: guíalo con ◀ ▶ hasta una plataforma y la caída no cuenta.</li>
       <li><b>Suspenso:</b> si tu docente lo activa, la 💨 niebla de la recesión sube detrás de ti. Si te alcanza, vuelves a tu último punto guardado y pierdes algo de energía. Se detiene mientras lees las preguntas. Arriba hay menos puntos guardados, y en los últimos metros la torre se derrumba a tu paso.</li>
       <li><b>Superpoderes:</b> con 3 aciertos seguidos aparece un 🎁 regalo más adelante. Tócalo para un poder corto: 🛡️ escudo, 🚀 súper salto, 🧲 imán de energía o 🕊️ alas.</li>
+      <li><b>Ataques:</b> solo en la sala en línea y si tu docente los activa. Cada 2 aciertos seguidos ganas uno: 💨 ráfaga de viento, ☁️ nube de inflación o 🧊 congelar precios. El juego lo envía a un rival que va más arriba. Si te atacan verás una alerta: tienes 1 🛡️ escudo para bloquearlo. No cambian tu nota.</li>
       <li><b>Recompensas:</b> los metros que subes se suman durante el año y desbloquean accesorios para tu escalador (gafas, bufanda, sombrero, capa y corona).</li>
       <li><b>Gana quien acierta más;</b> en empate, quien sube más alto, luego quien tarda menos y luego quien cae menos.</li>
     </ol>
-    <p class="cc-teclas"><b>Computador:</b> ← → o A D para moverte · Espacio, ↑ o W para saltar · Enter para responder.<br>
+    <p class="cc-teclas"><b>Computador:</b> ← → o A D para moverte · Espacio, ↑ o W para saltar · Enter para responder · X para atacar · C para bloquear.<br>
       <b>Celular:</b> botones ◀ ▶ para moverte, ⤒ para saltar y ⚡ RESPONDER.</p>
     <div class="ev-row"><button class="ev-btn azul" id="ccComoCerrar" type="button">ENTENDIDO</button></div>
   </div>
@@ -65,6 +66,8 @@
   <div class="cc-cartel" id="ccCartel" aria-live="polite"><b></b><small></small></div>
   <div class="cc-poder" id="ccPoder" hidden><b></b><span><i></i></span></div>
   <div class="cc-aviso" id="ccAviso" aria-live="polite"></div>
+  <div class="cc-alerta" id="ccAlerta" hidden role="status"><b></b><small></small><span><i></i></span><button id="ccBloquear" type="button" hidden>🛡️ BLOQUEAR <em>C</em></button></div>
+  <button class="cc-ataque" id="ccAtaque" type="button" hidden><b></b><em>X</em><small></small></button>
   <button class="cc-responder" id="ccResponder" type="button">⚡ RESPONDER <small>Enter</small></button>
   <div class="cc-tactil" id="ccTactil">
     <button type="button" data-k="izq" aria-label="Izquierda">◀</button>

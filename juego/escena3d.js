@@ -381,6 +381,17 @@ export function crearEscena(canvas) {
   }
 
   /* Textos flotantes en HTML que siguen un punto 3D */
+  /* Ataques recibidos: ráfaga (vetas que cruzan), nube de inflación sobre la cabeza y hielo en la plataforma. Solo dibujan */
+  let atqTipo = null, atqDir = 1;
+  const nubeInfla = new THREE.Group(), matNubeI = new THREE.MeshLambertMaterial({ color: '#8d6bb8', emissive: '#4a2f6e', emissiveIntensity: 0.5, transparent: true, opacity: 0.92 });
+  [[0, 0, 0.42], [-0.42, -0.06, 0.3], [0.42, -0.06, 0.3], [0.16, 0.2, 0.3]].forEach(([x, y, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), matNubeI); m.position.set(x, y, 0); nubeInfla.add(m); }); nubeInfla.visible = false; scene.add(nubeInfla);
+  const capaHielo = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 1.3), new THREE.MeshPhongMaterial({ color: '#a8ecff', emissive: '#3fa8d8', emissiveIntensity: 0.35, shininess: 90, transparent: true, opacity: 0.72 })); capaHielo.visible = false; scene.add(capaHielo);
+  function pintarAtaque(e, s, t) {
+    nubeInfla.visible = atqTipo === 'nube'; capaHielo.visible = atqTipo === 'hielo' && s.enSuelo && !!e.plats[s.plat]; if (!atqTipo) return;
+    if (atqTipo === 'nube') { nubeInfla.position.set(s.x, s.y + 1.95 + Math.sin(t / 260) * 0.06, 0.2); if (Math.random() < 0.3) particula(s.x + (Math.random() - 0.5) * 0.9, s.y + 1.7, 0.3, '#c9a6ff', { vy: -1.5, vida: 0.6, tam: 0.05, grav: 3 }); }
+    if (capaHielo.visible) { const p = e.plats[s.plat]; capaHielo.scale.x = p.w; capaHielo.position.set(p.xAhora ?? p.x, s.y + 0.02, 0.15); if (Math.random() < 0.25) particula(s.x + (Math.random() - 0.5) * p.w, s.y + 0.1, 0.5, '#ffffff', { vy: 0.7, vida: 0.6, tam: 0.05, grav: 0 }); }
+    if (atqTipo === 'viento' && Math.random() < 0.8) particula(s.x - atqDir * (2 + Math.random() * 3), s.y + Math.random() * 2.2 - 0.2, 0.4 + Math.random(), Math.random() < 0.7 ? '#ffffff' : '#bfe8ff', { vx: atqDir * (9 + Math.random() * 5), vida: 0.65, tam: 0.07, grav: 0, caja: true });
+  }
   const capa = document.createElement('div'); capa.className = 'cc-textos'; document.body.append(capa);
   const textos = [];
   function texto(x, y, txt, clase = '') { const d = document.createElement('div'); d.className = 'cc-flota ' + clase; d.textContent = txt; capa.append(d); textos.push({ d, x, y, t: 0 }); }
@@ -515,9 +526,9 @@ export function crearEscena(canvas) {
     for (let k = textos.length - 1; k >= 0; k--) { const o = textos[k]; o.t += dt; const p = aPantalla(o.x, o.y + 1.2 + o.t * 1.2, 0.3);
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) scale(' + (1 + Math.max(0, 0.3 - o.t)) + ')'; o.d.style.opacity = String(1 - o.t / 1.2); if (o.t > 1.2) { o.d.remove(); textos.splice(k, 1); } }
     pintarNiebla(e.portada ? (camera.aspect > 1.1 ? 1.1 : -1.1) + Math.sin(t / 1700) * 0.15 : e.niebla, t, e.portada && camera.aspect > 1.1 ? -4.2 : 999); pintarRecesion(e, t, dt); pintarTormenta(e, dt);
-    ponerOtros(e.otros, t);
+    ponerOtros(e.otros, t); pintarAtaque(e, s, t);
     movi.cuadro(e, s, dt, { yo, cabeza, brazos });
     renderer.render(scene, camera);
   }
-  return { movi, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { movi, ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }

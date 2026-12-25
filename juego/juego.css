@@ -217,3 +217,16 @@ body.tactil .cc-responder small { display: none; }
 @media (min-width: 700px) and (max-height: 860px) { .cc-portada { padding: 14px 12px 16px; gap: 6px; } .cc-logo { font-size: clamp(34px, 7vh, 56px); } .cc-lema { margin: 2px 0; } .cc-portada .ev-start { margin: 4px auto; padding: 14px 20px; gap: 8px; } }
 /* ── Celular: el tablero de altura baja una línea para que el de energía no lo tape ── */
 @media (max-width: 600px) { .cc-izq { top: 58px; } .cc-medidor { top: 76px; } #juego > .cc-sala { top: 114px; } #juego > .cc-aviso { top: 116px; } #juego > .cc-poder { top: 156px; } }
+/* ══════════ Ataques entre escaladores ══════════ */
+.cc-fb.ataque { background: #ede7ff; color: #4b2a94; border-radius: 10px; padding: 8px 12px; }
+.cc-ataque { position: absolute; right: 60px; bottom: 18px; z-index: 6; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; border: 0; border-radius: 12px; padding: 9px 14px; cursor: pointer; font: 800 15px var(--ev-fuente); color: #fff; background: rgba(27,37,64,.72); touch-action: none; }
+.cc-ataque small { grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: #dfe5ff; } .cc-ataque em { font-style: normal; font-size: 12px; opacity: .75; border: 1px solid currentColor; border-radius: 5px; padding: 0 6px; align-self: center; }
+.cc-ataque.listo { background: #7a3fd0; box-shadow: 0 4px 0 #4d2490, 0 8px 16px rgba(0,0,0,.25); }
+.cc-alerta { position: absolute; top: 21%; left: 50%; transform: translateX(-50%); z-index: 7; width: min(330px, 86vw); text-align: center; background: rgba(27,37,64,.92); border: 3px solid #b58cff; border-radius: 16px; padding: 9px 14px; color: #fff; pointer-events: none; }
+.cc-alerta.viene { border-color: #ff6b5e; } .cc-alerta b { display: block; font: 900 17px var(--ev-fuente); } .cc-alerta small { display: block; font: 700 13px var(--ev-fuente); color: #dfe5ff; }
+.cc-alerta span { display: block; height: 7px; margin-top: 6px; background: rgba(255,255,255,.2); border-radius: 4px; overflow: hidden; } .cc-alerta i { display: block; height: 100%; background: #b58cff; } .cc-alerta.viene i { background: #ff6b5e; }
+.cc-alerta button { pointer-events: auto; touch-action: none; margin-top: 9px; width: 100%; border: 0; border-radius: 10px; padding: 12px; cursor: pointer; font: 900 17px var(--ev-fuente); color: #0b2a3d; background: #5fd3ff; } .cc-alerta button em { font-style: normal; font-size: 12px; opacity: .7; }
+.cc-ataque[hidden], .cc-alerta[hidden], .cc-alerta button[hidden] { display: none; }
+body.tactil .cc-ataque { bottom: 118px; right: 14px; max-width: 128px; padding: 10px 12px; } body.tactil .cc-ataque em, body.tactil .cc-alerta button em, body.tactil .cc-ataque small { display: none; }
+body.tactil .con-ataques .cc-medidor { bottom: 176px; }
+@media (max-width: 600px) { .cc-alerta { top: 228px; } #juego > .cc-poder { top: 172px; } body.tactil .con-ataques .cc-responder { left: 14px; transform: none; } }
