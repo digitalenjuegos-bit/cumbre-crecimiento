@@ -5,12 +5,12 @@
    · La tarea es una evaluación aparte (examId «ada-tarea-xxxxxx»): su nota no se mezcla con la de clase.
    · No depende de ACTIVAR 45 MIN ni de la sala: manda su plazo, siempre con fecha de fin.
    · Lleva copia del banco y su propio sorteo: editar el banco a media semana no reinicia intentos.
-   · Se entra con un código personal de 4 cifras. En el servidor queda solo su huella; los números, en el
-     navegador del docente. Frena que alguien entre como otro, no a quien sepa programar.
+   · Se entra con el enlace y el nombre, sin códigos (decisión del docente, dic 2026: gestión simple). Si alguien
+     entra como otro, el docente le devuelve el intento en VER RESULTADOS.
    · Las respuestas correctas se ven cuando la tarea cerró para todos, incluidos los plazos ampliados.
 
    juegos/<id>/tareas/<tarea>  { titulo, ada, nivel, cursos, cuantas, total, inicio, fin, sorteo, creada, plazos: { <estudiante>: ms } }
-   juegos/<id>/tareas_banco/<tarea>  [preguntas]      codigos/<periodo>/<estudiante>  { s, h }  (sirven para todos los juegos)
+   juegos/<id>/tareas_banco/<tarea>  [preguntas]
    ══════════════════════════════════════════════════════════════════════════ */
 import { ahora } from './candado.js';
 import * as I from './intentos.js';
@@ -29,16 +29,6 @@ export const plazoDe = (t, key) => Math.max(Number(t.fin) || 0, Number((t.plazos
 export const cierreFinal = t => Math.max(Number(t.fin) || 0, ...Object.values(t.plazos || {}).map(Number));
 export const etapa = (t, h = ahora()) => h < t.inicio ? 'programada' : h < t.fin ? 'abierta' : h < cierreFinal(t) ? 'ampliada' : 'cerrada';
 export const respuestasVisibles = t => ahora() >= cierreFinal(t);
-
-/* ─── Código personal ─── */
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-async function huella(codigo, sal, quien) {
-  const te = new TextEncoder(), k = await crypto.subtle.importKey('raw', te.encode(codigo), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode(sal + '|' + quien), iterations: 120000 }, k, 256));
-}
-export function nuevoCodigo() { let n; do n = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0'); while (/^(\d)\1{3}$/.test(n) || '0123456789 9876543210'.includes(n)); return n; }
-export async function guardable(codigo, quien) { const s = hex(crypto.getRandomValues(new Uint8Array(8))); return { s, h: await huella(codigo, s, quien) }; }
-export const codigoBien = async (codigo, reg, quien) => !!reg && !!reg.h && (await huella(codigo, reg.s, quien)) === reg.h;
 
 /* ─── Pantallas del estudiante ─── */
 export function estilos() {
@@ -68,9 +58,4 @@ export function mostrarRevision(fila, preguntas, { esc, explicar }) {
     return '<div class="ev-rq ' + (a.ok ? 'ok' : 'bad') + '"><b>' + (a.ok ? '✔ ' : '✖ ') + (i + 1) + '. ' + esc(a.question) + '</b><div>Tu respuesta: ' + esc(o[a.selected] ?? '—') + '</div>' + (a.ok ? '' : '<div>Correcta: ' + esc(o[a.correct] ?? '') + '</div>') + (ex ? '<div class="ev-exp">' + explicar(ex) + '</div>' : '') + '</div>';
   }).join('')).join('') + '<div class="ev-row"><button class="ev-btn azul" type="button">CERRAR</button></div></div>';
   ov.querySelector('.ev-row button').addEventListener('click', () => ov.remove()); document.body.append(ov); ov.querySelector('.ev-row button').focus();
-}
-/* Cinco códigos errados seguidos hacen esperar un minuto (en ese equipo) */
-export function crearFreno(clave) {
-  const leer = () => { try { return JSON.parse(localStorage.getItem(clave)) || { n: 0, t: 0 }; } catch (e) { return { n: 0, t: 0 }; } }, poner = v => { try { v ? localStorage.setItem(clave, JSON.stringify(v)) : localStorage.removeItem(clave); } catch (e) {} };
-  return { espera() { const f = leer(); return f.n >= 5 ? Math.max(0, Math.ceil((f.t + 60000 - Date.now()) / 1000)) : 0; }, fallo() { const f = leer(); poner({ n: f.n >= 5 ? 1 : f.n + 1, t: Date.now() }); }, bien() { poner(null); } };
 }

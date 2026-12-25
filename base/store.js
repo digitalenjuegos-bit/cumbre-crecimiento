@@ -129,7 +129,7 @@ export const saveActive = code => code ? fb(G + 'activa', 'PUT', code) : fb(G + 
 export async function getActiveCourse() { return str(await fbRetry(G + 'curso_activo')); }
 export const saveActiveCourse = c => c ? fb(G + 'curso_activo', 'PUT', c) : fb(G + 'curso_activo', 'DELETE');
 
-/* ══════════ Tareas para la casa (de este juego) y códigos personales (compartidos): ver tareas.js ══════════ */
+/* ══════════ Tareas para la casa (de este juego): ver tareas.js ══════════ */
 const conId = (id, t) => t && t.fin ? Object.assign({}, t, { id, cursos: Object.values(t.cursos || {}), plazos: t.plazos || {} }) : null;
 export async function getTarea(id) { const [t] = await Promise.all([fbRetry(G + 'tareas/' + fbKey(id)), ajustarHora()]); return conId(id, t); }
 export async function listTareas() { const [o] = await Promise.all([fbRetry(G + 'tareas'), ajustarHora()]); return Object.entries(o || {}).map(([k, t]) => conId(k, t)).filter(Boolean).sort((a, b) => b.inicio - a.inicio); }
@@ -143,9 +143,6 @@ export const saveTareaCampo = (id, campo, v) => v == null ? fb(G + 'tareas/' + f
 export async function deleteTarea(id) { await fb(G + 'tareas/' + fbKey(id), 'DELETE'); await fb(G + 'tareas_banco/' + fbKey(id), 'DELETE'); }
 /* Solo quiénes, sin bajar las respuestas */
 export async function quienes(rama, examId) { return Object.keys((await fb(G + rama + '/' + fbKey(examId), 'GET', undefined, { claves: true })) || {}); }
-export const getCodigo = (periodo, key) => fbRetry('codigos/' + fbKey(periodo) + '/' + key);
-export const listCodigos = async periodo => (await fbRetry('codigos/' + fbKey(periodo))) || {};
-export const saveCodigo = (periodo, key, v) => fb('codigos/' + fbKey(periodo) + '/' + key, 'PUT', v);
 
 /* ══════════ Nóminas por periodo (compartidas) ══════════ */
 export async function getActivePeriod() { return str(await fbRetry('nominas_activo')); }

@@ -143,13 +143,13 @@ export async function iniciarEvaluacion(opts = {}) {
   document.title = JUEGO.titulo + (EXAM.title && EXAM.custom ? ' · ' + EXAM.title : '');
   $('ev-test').hidden = !TEST;
   const msg = (html, warn) => { $('ev-msg').innerHTML = html; $('ev-msg').className = 'ev-msg show ' + (warn ? 'warn' : 'err'); };
-  /* Tarea para la casa: manda su plazo, no el candado de clase, y se entra con código personal (tareas.js) */
-  const TAREA = EXAM.tarea || null, conCodigo = !!TAREA && !TEST;
+  /* Tarea para la casa: manda su plazo, no el candado de clase, y se entra solo con el enlace y el nombre (tareas.js) */
+  const TAREA = EXAM.tarea || null;
   if (TAREA) {
-    T.estilos(); $('ev-start').insertAdjacentHTML('beforebegin', '<p class="tar-plazo" id="ev-plazo"></p>' + (conCodigo ? '<label class="ev-l tar-codigo" id="ev-codigoWrap">Tu código personal<input id="ev-codigo" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>' : ''));
+    T.estilos(); $('ev-start').insertAdjacentHTML('beforebegin', '<p class="tar-plazo" id="ev-plazo"></p>');
     $('ev-plazo').innerHTML = ahora() < TAREA.fin ? '<b>Tarea para la casa.</b> Se cierra el <b>' + esc(T.fmtFecha(TAREA.fin)) + '</b>. Tienes un solo intento.' : '<b>Esta tarea se cerró</b> el ' + esc(T.fmtFecha(TAREA.fin)) + '. Entra para ver tu nota.';
   }
-  const block = text => { msg(esc(text)); $('ev-start').disabled = true; $('ev-start').dataset.closed = '1'; $('ev-hint').hidden = true; $('ev-courseWrap').hidden = true; $('ev-student').closest('label').hidden = true; ['ev-codigoWrap', 'ev-plazo'].forEach(id => { if ($(id)) $(id).hidden = true; }); };
+  const block = text => { msg(esc(text)); $('ev-start').disabled = true; $('ev-start').dataset.closed = '1'; $('ev-hint').hidden = true; $('ev-courseWrap').hidden = true; $('ev-student').closest('label').hidden = true; if ($('ev-plazo')) $('ev-plazo').hidden = true; };
 
   /* Cursos: el del enlace (?curso=2BGU, 1BGU-B) o el habilitado en el panel; si no, todos los cursos de la nómina */
   const norm = x => String(x).toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -177,18 +177,16 @@ export async function iniciarEvaluacion(opts = {}) {
     const v = $('ev-student').value, r = v ? localRec(v) : null;
     $('ev-resume').hidden = !(r && !r.completed && r.answered && r.answered.length);
     if (!$('ev-resume').hidden) $('ev-resume').innerHTML = '<b>Tienes un intento a medias en este equipo:</b> continúas con ' + r.answered.length + ' de ' + EXAM.cuantas + ' preguntas respondidas.';
-    const falta = conCodigo && !/^\d{4}$/.test($('ev-codigo').value.trim());
-    $('ev-start').disabled = !v || falta; $('ev-hint').hidden = !!v && !falta; $('ev-hint').textContent = v && falta ? 'Escribe tu código de 4 cifras' : 'Elige tu nombre para empezar'; $('ev-msg').className = 'ev-msg';
+    $('ev-start').disabled = !v; $('ev-hint').hidden = !!v; $('ev-msg').className = 'ev-msg';
   }
   $('ev-course').addEventListener('change', fill);
   $('ev-student').addEventListener('change', onStudent);
-  if (conCodigo) { $('ev-codigo').addEventListener('input', onStudent); $('ev-codigo').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('ev-start').disabled) $('ev-start').click(); }); }
   $('ev-hint').textContent = 'Elige tu nombre para empezar';
 
   if (EXAM.blocked) { block(EXAM.error || 'No hay evaluación disponible.'); return new Promise(() => {}); }
   if (!courses.length) { block(only ? 'Tu docente habilitó el curso ' + only + ', pero no tiene nómina cargada. Avísale.' : 'Todavía no hay nóminas cargadas' + (nom.period ? ' para el periodo ' + nom.period : '') + '. Avísale a tu docente.'); return new Promise(() => {}); }
   if (EXAM.settings.open === false && !TEST) { block('Esta evaluación está cerrada por el docente. Ya no acepta intentos.'); return new Promise(() => {}); }
-  if (conCodigo && ahora() < TAREA.inicio) { block('Esta tarea se abre el ' + T.fmtFecha(TAREA.inicio) + ' y se cierra el ' + T.fmtFecha(TAREA.fin) + '. Vuelve a entrar con este mismo enlace.'); return new Promise(() => {}); }
+  if (TAREA && !TEST && ahora() < TAREA.inicio) { block('Esta tarea se abre el ' + T.fmtFecha(TAREA.inicio) + ' y se cierra el ' + T.fmtFecha(TAREA.fin) + '. Vuelve a entrar con este mismo enlace.'); return new Promise(() => {}); }
   /* Juego inactivo: se mira cada 10 s y, cuando el docente lo activa, la página se abre sola con el nombre ya elegido */
   const NOMBRE = LS + 'nombre_elegido';
   const esperarActivo = full => {
@@ -227,15 +225,12 @@ export async function iniciarEvaluacion(opts = {}) {
     }
   }
 
-  /* Entrada a una tarea: internet, código y plazo. Devuelve el resultado de attempt() si puede jugar; si no, lo explica y devuelve null */
+  /* Entrada a una tarea: internet y plazo. Devuelve el resultado de attempt() si puede jugar; si no, lo explica y devuelve null */
   async function entrarTarea(full, course) {
-    const pn = L.parseName(full), key = Store.studentKey({ course, student_lastname: pn.lastname, student_name: pn.name }), freno = T.crearFreno(LS + 'freno_' + key), s = freno.espera();
-    if (s) { msg('Demasiados códigos equivocados. Espera ' + s + ' segundos y vuelve a intentarlo.'); return null; }
-    let t, reg; try { [t, reg] = await Promise.all([Store.getTarea(TAREA.id), Store.getCodigo(nom.periodKey, key)]); } catch (e) { msg('Para entrar a la tarea necesitas internet. Revisa tu conexión e inténtalo otra vez.'); return null; }
+    const pn = L.parseName(full), key = Store.studentKey({ course, student_lastname: pn.lastname, student_name: pn.name });
+    let t; try { t = await Store.getTarea(TAREA.id); } catch (e) { msg('Para entrar a la tarea necesitas internet. Revisa tu conexión e inténtalo otra vez.'); return null; }
     if (!t) { block('Esta tarea ya no está disponible. Avísale a tu docente.'); return null; }
-    if (!reg) { msg('Todavía no tienes un código personal. Pídeselo a tu docente.'); return null; }
-    if (!(await T.codigoBien($('ev-codigo').value.trim(), reg, key))) { freno.fallo(); $('ev-codigo').value = ''; onStudent(); msg('El código no corresponde a ' + esc(full) + '. Revisa tu nombre y tu código.'); $('ev-codigo').focus(); return null; }
-    freno.bien(); Object.assign(TAREA, t);
+    Object.assign(TAREA, t);
     const res = await attempt(full, course), fin = T.plazoDe(TAREA, key);
     if (res.blocked) return res; res.plazo = fin;
     if (ahora() >= fin) { const n = res.rec ? res.rec.answered.length : 0; msg('La tarea se cerró el ' + esc(T.fmtFecha(fin)) + '. ' + (n ? 'Respondiste ' + n + ' de ' + EXAM.cuantas + ' preguntas: tu docente decidirá la nota de lo que alcanzaste a hacer.' : 'No la empezaste, así que no tienes nota.')); return null; }
@@ -250,8 +245,8 @@ export async function iniciarEvaluacion(opts = {}) {
       const course = TEST ? 'PRUEBA' : selectedCourse();
       $('ev-start').disabled = true; $('ev-start').textContent = 'VERIFICANDO…';
       if (!TEST && !TAREA) { let e = null; try { e = await Store.getEstado(); } catch (err) {} if (e && !Store.estaActivo(e)) { esperarActivo(full); $('ev-start').textContent = 'COMENZAR'; return; } }
-      const res = conCodigo ? await entrarTarea(full, course) : await attempt(full, course);
-      $('ev-start').textContent = 'COMENZAR'; if (!res) { if ($('ev-start').dataset.closed !== '1') $('ev-start').disabled = !/^\d{4}$/.test($('ev-codigo').value.trim()); return; }
+      const res = TAREA && !TEST ? await entrarTarea(full, course) : await attempt(full, course);
+      $('ev-start').textContent = 'COMENZAR'; if (!res) { if ($('ev-start').dataset.closed !== '1') $('ev-start').disabled = false; return; }
       $('ev-start').disabled = false;
       if (res.offline) msg('No se pudo verificar el servidor, pero puedes continuar. Tu resultado se enviará solo cuando vuelva el internet.', true);
       if (res.blocked) {
@@ -278,7 +273,7 @@ export async function iniciarEvaluacion(opts = {}) {
         '<li>Responderás <b>' + EXAM.cuantas + '</b> preguntas. Tu nota es sobre 10: cada acierto vale ' + String(Math.round(1000 / EXAM.cuantas) / 100).replace('.', ',') + ' puntos.</li>' +
         (segundo ? '<li>Tu docente te habilitó esta oportunidad, con otras preguntas del mismo tema. En la primera sacaste <b>' + I.fmtNota(I.nota1(res.base)) + '</b>. Si ahora sacas más, tu nota final será el <b>promedio</b> de los dos; si no, se queda la primera. Nunca baja.</li>'
           : '<li>Tienes <b>un solo intento</b>.</li>') +
-        (TAREA ? '<li>Puedes hacerla por partes hasta el <b>' + esc(T.fmtFecha(res.plazo || TAREA.fin)) + '</b>. A esa hora se cierra, aunque estés jugando.</li><li>Al responder sabrás si acertaste. Las respuestas correctas se ven cuando la tarea se cierre.</li>' : '') +
+        (TAREA ? (TEST ? '' : '<li>Vas a entrar como <b>' + esc($('ev-student').value) + '</b>. Si no eres tú, pulsa VOLVER: la nota quedará a ese nombre.</li>') + '<li>Puedes hacerla por partes hasta el <b>' + esc(T.fmtFecha(res.plazo || TAREA.fin)) + '</b>. A esa hora se cierra, aunque estés jugando.</li><li>Al responder sabrás si acertaste. Las respuestas correctas se ven cuando la tarea se cierre.</li>' : '') +
         '<li>Si se cierra la página, vuelve a entrar con tu nombre y continúas donde ibas, también desde otro equipo. Empezar de nuevo no es posible.</li>' +
         '<li>' + (segundo ? 'El ranking cuenta solo la primera.</li><li>' : '') + 'En el ranking gana quien acierta más; entre empates, ' + L.metricasDe(JUEGO.metricas, EXAM.settings).map(m => esc(m.etiqueta.toLowerCase())).join(' y luego ') + '. Tu nota no se muestra a tus compañeros.</li>' +
         (JUEGO.metricas.some(m => m.clave === 'respuesta') ? '<li>Tu nota depende solo de tus aciertos: demorarte en responder <b>no te quita puntos</b>.' + (L.velocidadCuenta(EXAM.settings) ? ' Tu rapidez al acertar solo cuenta para el ranking.' : '') + '</li>' : '') +

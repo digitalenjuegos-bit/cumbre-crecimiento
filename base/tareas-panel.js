@@ -1,4 +1,4 @@
-/* Pestaña TAREAS del panel: crear tareas con plazo, seguirlas, ampliar el plazo a un estudiante y entregar códigos personales.
+/* Pestaña TAREAS del panel: crear tareas con plazo, seguirlas y ampliar el plazo a un estudiante.
    La lógica y los datos están en tareas.js. Solo aparece en juegos con JUEGO.tareas. */
 import { JUEGO } from './config.js';
 import * as Store from './store.js';
@@ -16,13 +16,11 @@ export function iniciarTareas(ctx) {
   T.estilos();
   document.querySelector('.ev-tab[data-tab="notas"]').insertAdjacentHTML('afterend', '<button class="ev-tab" data-tab="tareas">TAREAS</button>');
   document.querySelector('[data-pane="notas"]').insertAdjacentHTML('afterend', '<section data-pane="tareas" id="pTareas" hidden>' +
-    '<p class="ev-help">Una tarea se hace <b>fuera de clase</b>, con fecha de inicio y de fin y <b>un solo intento</b>. No hace falta activar el juego ni abrir la sala, y su nota queda aparte de la nota de clase. Las horas son de Ecuador.</p>' +
+    '<p class="ev-help">Una tarea se hace <b>fuera de clase</b>, con fecha de inicio y de fin y <b>un solo intento</b>. El estudiante solo necesita el enlace: entra y elige su nombre. No hace falta activar el juego ni abrir la sala, y su nota queda aparte de la nota de clase. Las horas son de Ecuador.</p>' +
     '<h3>Nueva tarea</h3><div class="ev-form"><label>Tema<select id="tarTema"></select></label><label>Preguntas por estudiante<input type="number" id="tarCuantas" min="1" step="1"></label><label>Se abre<input type="datetime-local" id="tarIni"></label><label>Se cierra<input type="datetime-local" id="tarFin"></label></div>' +
     '<div class="tar-cursos" id="tarCursos" role="group" aria-label="Cursos"></div>' +
     '<div class="ev-row"><button class="ev-btn verde" id="tarCrear" type="button">CREAR TAREA</button></div><div id="tarMsg" role="status"></div>' +
-    '<h3>Tareas creadas</h3><div id="tarLista"></div>' +
-    '<h3>Códigos personales</h3><p class="ev-help">Cada estudiante entra a sus tareas con su nombre y un código de 4 cifras, el mismo para todos los juegos. <b>Los números se ven solo en este navegador</b>: imprímelos al generarlos. Si alguien pierde el suyo, dale uno nuevo. No los muestres en el proyector.</p>' +
-    '<div class="ev-bar"><label>Curso <select id="codCurso"></select></label><button class="ev-btn verde xs" id="codGenerar" type="button">GENERAR LOS QUE FALTAN</button><button class="ev-btn azul xs" id="codImprimir" type="button">IMPRIMIR</button><button class="ev-btn gris xs" id="codVer" type="button" aria-pressed="false">MOSTRAR NÚMEROS</button><span id="codMsg" class="ev-help" role="status"></span></div><div class="ev-table" id="codTabla"></div></section>');
+    '<h3>Tareas creadas</h3><div id="tarLista"></div></section>');
   const $ = id => document.getElementById(id), nota = (html, mal) => { $('tarMsg').innerHTML = '<p class="' + (mal ? 'ev-bad' : 'ev-good') + '">' + html + '</p>'; };
   const falla = e => ctx.avisar('No se pudo (' + e.message + ')');
   const claveDe = (course, full) => { const p = L.parseName(full); return Store.studentKey({ course, student_lastname: p.lastname, student_name: p.name }); };
@@ -48,8 +46,7 @@ export function iniciarTareas(ctx) {
       const id = T.nuevoId(), st = await Store.getSettings(RESULT_PREFIX + ada);
       await Store.saveSettings(RESULT_PREFIX + id, Object.assign({}, st, { questions: n, open: true }));
       await Store.crearTarea(id, { titulo: b.title, ada, nivel: b.level || '', cursos, cuantas: n, total: b.questions.length, inicio, fin, sorteo: id + Date.now().toString(36), creada: new Date().toISOString() }, b.questions);
-      await ctx.refrescar(); const cod = await Store.listCodigos(ctx.nomina().clave), sin = alumnos(cursos).filter(a => !cod[a.key]).length;
-      nota('✔ Tarea creada. Copia su enlace y envíalo a los estudiantes.' + (sin ? ' <b>' + sin + ' estudiante(s) de estos cursos todavía no tienen código:</b> genéralo abajo, sin él no pueden entrar.' : ''));
+      await ctx.refrescar(); nota('✔ Tarea creada. <button class="ev-btn azul xs" type="button" id="tarEnlace">COPIAR ENLACE</button> y envíalo a tus estudiantes: solo necesitan ese enlace.'); $('tarEnlace').addEventListener('click', ev => ctx.copy(shortLink(id), ev.currentTarget));
       $('tarCursos').querySelectorAll('input').forEach(i => { i.checked = false; });
     } catch (e) { nota('No se pudo crear la tarea (' + esc(e.message) + ').', true); }
     $('tarCrear').disabled = false; lista();
@@ -65,8 +62,8 @@ export function iniciarTareas(ctx) {
       d.className = 'tar-item ' + e; d.dataset.tarea = t.id;
       d.innerHTML = '<h4>' + esc(t.titulo) + '<span class="tar-est">' + ETAPA[e] + '</span></h4><p>' + esc(t.cursos.join(', ')) + ' · ' + t.cuantas + ' preguntas</p><p>Del <b>' + esc(T.fmtFecha(t.inicio)) + '</b> al <b>' + esc(T.fmtFecha(t.fin)) + '</b></p><p data-n>Contando…</p>' +
         (amp.length ? '<p>Plazo ampliado: ' + amp.map(x => esc(x.a ? x.a.nombre : x.k) + ', hasta el ' + esc(T.fmtFecha(x.ms)) + ' <button class="ev-link" type="button" data-quitar="' + esc(x.k) + '">quitar</button>').join(' · ') + '</p>' : '') +
-        '<div class="tar-btns"><button class="ev-btn azul xs" data-a="copiar" type="button">COPIAR ENLACE</button><button class="ev-btn verde xs" data-a="res" type="button">VER RESULTADOS</button><button class="ev-btn gris xs" data-a="ver" type="button">NOTAS, EXCEL E IDUKAY</button><button class="ev-btn amarillo xs" data-a="fechas" type="button">CAMBIAR FECHAS</button><button class="ev-btn amarillo xs" data-a="ampliar" type="button">AMPLIAR A UN ESTUDIANTE</button>' +
-        (e === 'cerrada' ? '' : '<button class="ev-btn rojo xs" data-a="cerrar" type="button">CERRAR AHORA</button>') + '</div><div class="tar-sub" hidden></div>';
+        '<div class="tar-btns"><button class="ev-btn azul xs" data-a="copiar" type="button">COPIAR ENLACE</button><button class="ev-btn verde xs" data-a="res" type="button">VER RESULTADOS</button></div><details class="tar-mas"><summary>Más opciones</summary><div class="tar-btns"><button class="ev-btn gris xs" data-a="ver" type="button">NOTAS, EXCEL E IDUKAY</button><button class="ev-btn amarillo xs" data-a="fechas" type="button">CAMBIAR FECHAS</button><button class="ev-btn amarillo xs" data-a="ampliar" type="button">AMPLIAR A UN ESTUDIANTE</button>' +
+        (e === 'cerrada' ? '' : '<button class="ev-btn rojo xs" data-a="cerrar" type="button">CERRAR AHORA</button>') + '</div><div class="tar-sub" hidden></div></details>';
       $('tarLista').append(d);
       const b = a => d.querySelector('[data-a=' + a + ']'), sub = d.querySelector('.tar-sub'), listo = m => { ctx.avisar(m); return ctx.refrescar().then(lista); };
       b('copiar').addEventListener('click', ev => ctx.copy(shortLink(t.id), ev.currentTarget));
@@ -97,8 +94,9 @@ export function iniciarTareas(ctx) {
     let filas = [], banco = null;
     const pintar = () => { const c = q('select').value, l = filas.filter(f => !c || f.curso === c), con = l.filter(f => f.r), medio = l.filter(f => f.a && !f.r);
       q('[data-s]').innerHTML = '<b>' + con.length + '</b> terminaron · <b>' + medio.length + '</b> a medias · <b>' + (l.length - con.length - medio.length) + '</b> sin empezar' + (con.length ? ' · promedio <b>' + I.fmtNota(con.reduce((n, f) => n + I.notaFinal(f.r), 0) / con.length) + '</b>' : '');
-      q('[data-t]').innerHTML = '<table><thead><tr><th>Estudiante</th><th>Curso</th><th>Estado</th><th>Nota /10</th><th>Aciertos</th><th>Entregó</th><th>Retroalimentación</th></tr></thead><tbody>' + l.map(f => { const r = f.r, g = r ? I.notaFinal(r) : 0, u = r && r.intento2 ? r.intento2 : r;
-        return '<tr><td>' + esc(f.nombre) + '</td><td>' + esc(f.curso) + '</td><td>' + (r ? (r.answers.incompleto ? 'Calificada incompleta' : 'Terminó') : f.a ? 'A medias: ' + (f.a.respondidas || 0) + ' de ' + (f.a.total || t.cuantas) : 'Sin empezar') + '</td><td>' + (r ? '<b class="ev-pill ' + (g >= 7 ? 'ok' : g >= 5 ? 'mid' : 'low') + '">' + I.fmtNota(g) + '</b>' : '—') + '</td><td>' + (r ? (u.score || 0) + ' de ' + (u.total || 0) : '—') + '</td><td>' + (r ? esc(new Date(u.timestamp).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'short' })) : '—') + '</td><td>' + (r ? '<button class="ev-btn azul xs" type="button" data-pdf="' + esc(f.key) + '" title="Incluye las respuestas correctas">PDF</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      q('[data-t]').innerHTML = '<table><thead><tr><th>Estudiante</th><th>Curso</th><th>Estado</th><th>Nota /10</th><th>Aciertos</th><th>Entregó</th><th>Retroalimentación</th><th></th></tr></thead><tbody>' + l.map(f => { const r = f.r, g = r ? I.notaFinal(r) : 0, u = r && r.intento2 ? r.intento2 : r;
+        return '<tr><td>' + esc(f.nombre) + '</td><td>' + esc(f.curso) + '</td><td>' + (r ? (r.answers.incompleto ? 'Calificada incompleta' : 'Terminó') : f.a ? 'A medias: ' + (f.a.respondidas || 0) + ' de ' + (f.a.total || t.cuantas) : 'Sin empezar') + '</td><td>' + (r ? '<b class="ev-pill ' + (g >= 7 ? 'ok' : g >= 5 ? 'mid' : 'low') + '">' + I.fmtNota(g) + '</b>' : '—') + '</td><td>' + (r ? (u.score || 0) + ' de ' + (u.total || 0) : '—') + '</td><td>' + (r ? esc(new Date(u.timestamp).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'short' })) : '—') + '</td><td>' + (r ? '<button class="ev-btn azul xs" type="button" data-pdf="' + esc(f.key) + '" title="Incluye las respuestas correctas">PDF</button>' : '') + '</td><td>' + (r || f.a ? '<button class="ev-btn amarillo xs" type="button" data-otra="' + esc(f.key) + '" title="Borra lo que hizo en esta tarea y le permite empezar de nuevo, con otras preguntas">DEVOLVER INTENTO</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      ov.querySelectorAll('[data-otra]').forEach(b => b.addEventListener('click', () => ctx.arm(b, async () => { const f = filas.find(x => x.key === b.dataset.otra), ex = RESULT_PREFIX + t.id; try { if (f.r) await Store.deleteResults(ex, [f.r.id]); await Store.reiniciarIntento(ex, f.key); ctx.avisar('✔ ' + f.nombre + ' puede empezar de nuevo.'); lista(); } catch (e) { falla(e); } cargar(); })));
       ov.querySelectorAll('[data-pdf]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { banco = banco || await Store.getTareaBanco(t.id); await T.pdfDeNota(filas.find(f => f.key === b.dataset.pdf).r, t, banco, false); } catch (e) { falla(e); } b.disabled = false; })); };
     const cargar = async () => { q('[data-s]').textContent = 'Cargando…'; try { const ex = RESULT_PREFIX + t.id, [rs, av] = await Promise.all([Store.listResults(ex), Store.listAvances(ex)]), por = new Map(rs.filter(L.isCompletedRow).map(r => [Store.studentKey(r), r])), med = new Map(av.map(a => [a.id, a])), g = alumnos(t.cursos), en = new Set(g.map(a => a.key));
         /* quien ya no está en la nómina pero tiene nota también sale */
@@ -106,41 +104,6 @@ export function iniciarTareas(ctx) {
     q('.ev-x').addEventListener('click', cerrar); q('[data-r]').addEventListener('click', cargar); q('select').addEventListener('change', pintar); document.body.append(ov); q('.ev-x').focus(); cargar();
   }
 
-  /* ─── Códigos ─── */
-  let huellas = {}, ver = false;
-  const LOCAL = () => 'eco_codigos_' + ctx.nomina().clave, conocidos = () => { try { return JSON.parse(localStorage.getItem(LOCAL()) || '{}'); } catch (e) { return {}; } };
-  /* El número guardado aquí vale solo si es el del servidor: pudo cambiarse desde otra computadora */
-  const vigente = (a, l) => l[a.key] && huellas[a.key] && l[a.key].s === huellas[a.key].s ? l[a.key].c : '';
-  const delCurso = () => alumnos($('codCurso').value ? [$('codCurso').value] : []);
-  async function codigos() {
-    const cs = Object.keys(ctx.nomina().roster).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })), v = $('codCurso').value; $('codCurso').innerHTML = cs.map(c => '<option>' + esc(c) + '</option>').join(''); if (cs.includes(v)) $('codCurso').value = v;
-    try { huellas = await Store.listCodigos(ctx.nomina().clave); } catch (e) { $('codTabla').innerHTML = '<p class="ev-bad">No se pudieron leer los códigos.</p>'; return; }
-    pintarCodigos();
-  }
-  function pintarCodigos() {
-    const l = conocidos(), g = delCurso(), faltan = g.filter(a => !huellas[a.key]).length; $('codGenerar').disabled = !faltan; $('codImprimir').disabled = !g.some(a => vigente(a, l));
-    $('codGenerar').textContent = faltan ? 'GENERAR LOS QUE FALTAN (' + faltan + ')' : 'TODOS TIENEN CÓDIGO';
-    $('codTabla').innerHTML = '<table><thead><tr><th>Estudiante</th><th>Código</th><th></th></tr></thead><tbody>' + g.map(a => { const c = vigente(a, l); return '<tr><td>' + esc(a.nombre) + '</td><td>' + (c ? '<span class="tar-cod">' + (ver ? c : '••••') + '</span>' : huellas[a.key] ? 'Tiene código, generado en otro navegador' : 'Sin código') + '</td><td>' + (huellas[a.key] ? '<button class="ev-btn amarillo xs" type="button" data-nuevo="' + esc(a.key) + '">DAR UNO NUEVO</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
-    $('codTabla').querySelectorAll('[data-nuevo]').forEach(b => b.addEventListener('click', () => ctx.arm(b, () => generar(g.filter(a => a.key === b.dataset.nuevo)))));
-  }
-  async function generar(quienes) {
-    const per = ctx.nomina().clave; if (!per || !quienes.length) return;
-    $('codGenerar').disabled = true; let n = 0;
-    try { for (const a of quienes) { const c = T.nuevoCodigo(), g = await T.guardable(c, a.key); await Store.saveCodigo(per, a.key, g); huellas[a.key] = g;
-      const l = conocidos(); l[a.key] = { c, s: g.s }; localStorage.setItem(LOCAL(), JSON.stringify(l)); $('codMsg').textContent = 'Generando ' + (++n) + ' de ' + quienes.length + '…'; }
-      $('codMsg').textContent = quienes.length === 1 ? '✔ Código nuevo listo. El anterior ya no sirve.' : '✔ ' + n + ' códigos listos. Imprímelos ahora.'; if (quienes.length === 1) { ver = true; $('codVer').textContent = 'OCULTAR NÚMEROS'; }
-    } catch (e) { $('codMsg').textContent = 'Se generaron ' + n + ' de ' + quienes.length + ' (' + e.message + '). Vuelve a intentarlo.'; }
-    pintarCodigos();
-  }
-  function imprimir() {
-    const l = conocidos(), g = delCurso().map(a => ({ n: a.nombre, c: vigente(a, l) })), hay = g.filter(x => x.c), f = document.createElement('iframe'); f.id = 'codHoja'; f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.title = 'Códigos para imprimir';
-    f.srcdoc = '<!doctype html><meta charset="utf-8"><title>Códigos ' + esc($('codCurso').value) + '</title><style>body{font:14px sans-serif;margin:10mm}h1{font-size:16px}main{display:grid;grid-template-columns:1fr 1fr}div{border:1px dashed #888;padding:10px;break-inside:avoid}b{display:block;font-size:26px;letter-spacing:6px;margin-top:4px}small{color:#444}</style><h1>Códigos personales · ' + esc($('codCurso').value) + '. Recorta y entrega cada uno a su dueño.</h1><main>' + hay.map(x => '<div>' + esc(x.n) + '<b>' + x.c + '</b><small>Tu código para las tareas de Economía. No lo compartas.</small></div>').join('') + '</main>';
-    f.addEventListener('load', () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {} setTimeout(() => f.remove(), 60000); });
-    document.getElementById('codHoja')?.remove(); document.body.append(f); $('codMsg').textContent = hay.length < g.length ? 'Salen ' + hay.length + ' de ' + g.length + ': los demás no tienen código o se generó en otro navegador.' : '';
-  }
-
   $('tarTema').addEventListener('change', cursosDelTema); $('tarCrear').addEventListener('click', crear);
-  $('codCurso').addEventListener('change', () => { $('codMsg').textContent = ''; pintarCodigos(); }); $('codGenerar').addEventListener('click', () => generar(delCurso().filter(a => !huellas[a.key])));
-  $('codImprimir').addEventListener('click', imprimir); $('codVer').addEventListener('click', () => { ver = !ver; $('codVer').textContent = ver ? 'OCULTAR NÚMEROS' : 'MOSTRAR NÚMEROS'; $('codVer').setAttribute('aria-pressed', String(ver)); pintarCodigos(); });
-  return { async abrir() { await ctx.refrescar(); formulario(); lista(); codigos(); } };
+  return { async abrir() { await ctx.refrescar(); formulario(); lista(); } };
 }

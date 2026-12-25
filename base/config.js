@@ -14,7 +14,7 @@ export const JUEGO = {
   subtitulo: 'Economía IB',
   rankingMax: 10,                       /* el ranking proyectado muestra solo el top 10 */
   maxPreguntas: 20,
-  tareas: true,   /* tareas para la casa, con plazo y código personal (base/tareas.js) */
+  tareas: true,   /* tareas para la casa, con fecha de inicio y de fin (base/tareas.js) */
   sala: { unidad: ' m', regla: 'Gana quien llega antes a la cumbre; hasta entonces, va primero quien está más alto. El reloj es el mismo para todos y no se detiene.',
     opciones: [{ clave: 'ataques', etiqueta: '⚔ ATAQUES', ayuda: 'Con 2 aciertos seguidos, el estudiante frena unos segundos a un rival. No cambia la nota; sí puede cambiar quién gana.', regla: 'Hay ataques: con 2 aciertos seguidos ganas uno para frenar a un rival. Tienes un escudo.' }],
     reloj: 'visible', adelanto: 6000, podio: { dir: 'juego/podio/', figuras: ['chispa', 'ahorrin', 'saltarin', 'veloz', 'planeador', 'imanin', 'blindado', 'paracaidista', 'agil', 'rebote'],
