@@ -13,6 +13,7 @@ import { dormirOculto } from '../base/pulso.js';
 import { entrarSala, salidaComun, avisoCerrada, CADA } from '../base/sala.js';
 import { tarjetaSala, relojSala } from '../base/sala-hud.js';
 import { avisoTiempo } from '../base/candado.js';
+import { avisoPlazo } from '../base/tareas.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
 import { crearRetratos } from './retratos3d.js';
@@ -122,7 +123,7 @@ const sesion = await iniciarEvaluacion({
   alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
-const sala = await entrarSala({ sesion, personaje: sesion.estadoGuardado ? sesion.estadoGuardado.personaje : sesion.ajustes.personajes === 'equilibrado' ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id });
+const sala = sesion.tarea ? null : await entrarSala({ sesion, personaje: sesion.estadoGuardado ? sesion.estadoGuardado.personaje : sesion.ajustes.personajes === 'equilibrado' ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id });
 portada = false;
 $('portada').hidden = true; $('ccComoCapa').hidden = true; $('ccPjCapa').hidden = true;
 document.body.classList.remove('en-portada'); $('juego').hidden = false;
@@ -256,7 +257,7 @@ function responder(p, i) {
   if (E3) { if (r.ok) { E3.confeti(yo.x, yo.y + 1, 30); E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); } }
   (r.ok ? sonar.acierto : sonar.fallo)();
   botonesOp.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
-  card.append(el('p', 'cc-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Ganas ' + gana + ' ⚡ de energía.' + (extraRacha ? ' 🔥 Racha de ' + st.racha + ': +' + extraRacha + ' extra.' : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '. Ganas solo ' + gana + ' ⚡.'));
+  card.append(el('p', 'cc-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Ganas ' + gana + ' ⚡ de energía.' + (extraRacha ? ' 🔥 Racha de ' + st.racha + ': +' + extraRacha + ' extra.' : '') : (r.oculta ? 'No era esa. Verás la correcta cuando se cierre la tarea.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.') + ' Ganas solo ' + gana + ' ⚡.'));
   if (ataque) card.append(el('p', 'cc-fb ataque', '⚔ Ganaste un ataque: ' + ataque.ico + ' ' + ataque.nombre.toLowerCase() + '.'));
   if (r.explicacion) card.append(el('p', 'cc-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'); botonSeguir = el('button', 'ev-btn verde', st.cumbre || st.agotado ? (respondidas.size < N ? 'SIGUIENTE ▸' : 'VER MI RESULTADO ▸') : respondidas.size < N ? 'A ESCALAR ▸' : 'ÚLTIMO TRAMO ▸'); botonSeguir.type = 'button';
@@ -638,7 +639,8 @@ function cerrarPartida(porHora) {
   if (respondidas.size >= N) { capa.hidden = true; finalizar(); return; }
   vel.interrumpir();   /* lo interrumpió el docente: al volver, la pregunta empieza de cero */
   guardar(); cerrada = true; corriendo = false; musica(false); teclas.clear();
-  if (porHora) avisoTiempo(respondidas.size, N);
+  if (porHora && sesion.tarea) avisoPlazo(respondidas.size, N);
+  else if (porHora) avisoTiempo(respondidas.size, N);
   else { avisoCerrada('Tu docente cerró la sala. Tu avance quedó guardado: respondiste ' + respondidas.size + ' de ' + N + ' preguntas. Todavía no tienes nota; si tu docente te lo indica, vuelve a entrar con tu nombre y continúas donde ibas.'); sesion.esperarNota(); }
 }
 function iniciarSala() {
