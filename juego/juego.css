@@ -230,3 +230,8 @@ body.tactil .cc-responder small { display: none; }
 body.tactil .cc-ataque { bottom: 118px; right: 14px; max-width: 128px; padding: 10px 12px; } body.tactil .cc-ataque em, body.tactil .cc-alerta button em, body.tactil .cc-ataque small { display: none; }
 body.tactil .con-ataques .cc-medidor { bottom: 176px; }
 @media (max-width: 600px) { .cc-alerta { top: 228px; } #juego > .cc-poder { top: 172px; } body.tactil .con-ataques .cc-responder { left: 14px; transform: none; } }
+
+/* Tiempo que queda para escalar */
+#ccTope { white-space: nowrap; font-variant-numeric: tabular-nums; } #ccTope.poco { color: #d3202f; font-weight: 900; }
+@media (max-width: 600px) { #ccTope { font-size: 13px; } }
+@media (min-width: 601px) { #ccTope::before { content: ' · '; } }

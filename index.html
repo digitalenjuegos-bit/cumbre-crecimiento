@@ -42,9 +42,10 @@
       <li><b>Doble salto:</b> en el aire puedes saltar una vez más (gasta 1 ⚡). <b>Racha:</b> dos aciertos seguidos te dan energía extra y un aura dorada.</li>
       <li><b>Personajes:</b> en la portada elige entre 10 escaladores. Cada uno tiene una ventaja y una desventaja; tu docente puede pedir que todos usen a Chispa, el equilibrado.</li>
       <li><b>Paracaídas:</b> tienes 2 por partida (1 con suspenso intenso). Si caes al vacío se abre solo y frena la caída: guíalo con ◀ ▶ hasta una plataforma y la caída no cuenta.</li>
-      <li><b>Suspenso:</b> si tu docente lo activa, la 💨 niebla de la recesión sube detrás de ti. Si te alcanza, vuelves a tu último punto guardado y pierdes algo de energía. Se detiene mientras lees las preguntas. Arriba hay menos puntos guardados, y en los últimos metros la torre se derrumba a tu paso.</li>
+      <li><b>Suspenso:</b> si tu docente lo activa, a los pocos segundos cae la noche y La Recesión sube detrás de ti. Avisa antes de atacar: sal del círculo del ⚡ rayo o salta, y ante el 💨 soplido ve en contra o espera sin saltar. Si te alcanza, vuelves a tu último punto guardado y pierdes algo de energía. Se detiene mientras lees las preguntas. Arriba hay menos puntos guardados, y en los últimos metros la torre se derrumba a tu paso.</li>
       <li><b>Superpoderes:</b> con 3 aciertos seguidos aparece un 🎁 regalo más adelante. Tócalo para un poder corto: 🛡️ escudo, 🚀 súper salto, 🧲 imán de energía o 🕊️ alas.</li>
       <li><b>Ataques:</b> solo en la sala en línea y si tu docente los activa. Cada 2 aciertos seguidos ganas uno: 💨 ráfaga de viento, ☁️ nube de inflación o 🧊 congelar precios. El juego lo envía a un rival que va más arriba. Si te atacan verás una alerta: tienes 1 🛡️ escudo para bloquearlo. No cambian tu nota.</li>
+      <li><b>Tiempo:</b> tu docente puede poner un máximo de minutos para escalar (⏳). No corre mientras lees una pregunta. Si se acaba, tu altura queda guardada y respondes lo que te falte. Si caes muchas veces en el mismo tramo, recibes una ayuda 🚩.</li>
       <li><b>Recompensas:</b> los metros que subes se suman durante el año y desbloquean accesorios para tu escalador (gafas, bufanda, sombrero, capa y corona).</li>
       <li><b>Gana quien acierta más;</b> en empate, quien sube más alto, luego quien tarda menos y luego quien cae menos.</li>
     </ol>
@@ -56,7 +57,7 @@
 
 <!-- Juego -->
 <main id="juego" hidden>
-  <div class="cc-caja cc-izq"><span>Altura: <b id="ccAltura">0 m</b> · <span title="Tiempo de respuesta: lo que tardaste en tus aciertos">Respuestas ⏱ <b id="ccTiempo">0:00</b></span></span><small>Preguntas <b id="ccPreg">0 / 0</b> · <span id="ccEtapa">Etapa 1</span></small></div>
+  <div class="cc-caja cc-izq"><span>Altura: <b id="ccAltura">0 m</b> · <span title="Tiempo de respuesta: lo que tardaste en tus aciertos">Respuestas ⏱ <b id="ccTiempo">0:00</b></span></span><small>Preguntas <b id="ccPreg">0 / 0</b> · <span id="ccEtapa">Etapa 1</span><span id="ccTope" hidden></span></small></div>
   <div class="cc-caja cc-der"><span class="cc-energia">⚡ <b id="ccEnergia">0</b></span><span class="cc-paraca" title="Paracaídas que te quedan">🪂 <b id="ccParaca">2</b></span>
     <button class="cc-ico" id="ccZoom" type="button" aria-label="Zoom de la cámara">🔍</button><button class="cc-ico" id="ccMudo" type="button" aria-label="Sonido">🔊</button><button class="cc-ico" id="ccPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="cc-medidor" id="ccMedidor" aria-hidden="true"><s id="ccMedidorNiebla" hidden></s><i id="ccMedidorYo"></i><em>🏁</em></div>

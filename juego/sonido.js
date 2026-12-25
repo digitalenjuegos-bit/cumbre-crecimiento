@@ -23,8 +23,8 @@ let musicaT = null, paso = 0, tempo = 260;
 const MEL = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587], BAJO = [131, 131, 175, 175, 147, 147, 196, 196];
 let tenso = false;
 const MEL_T = [440, 523, 659, 523, 440, 523, 698, 523, 415, 494, 659, 494, 415, 494, 622, 494];   /* últimos metros: en menor y más rápida */
-export function musica(on, etapa = 0, final = false) {
-  tenso = final; tempo = final ? 135 : Math.max(170, 260 - etapa * 12);
+export function musica(on, etapa = 0, final = false, noche = false) {
+  tenso = final || noche; tempo = final ? 135 : Math.max(170, 260 - etapa * 12);
   if (!on) { clearTimeout(musicaT); musicaT = null; return; }
   if (musicaT) return;
   const tic = () => { if (!mudo) { tono((tenso ? MEL_T : MEL)[paso % 16], 0.16, { tipo: 'triangle', vol: tenso ? 0.04 : 0.025 }); if (paso % 2 === 0) tono(BAJO[(paso / 2) % 8], 0.3, { tipo: 'sine', vol: 0.05 }); }
@@ -45,6 +45,7 @@ export const sonar = {
   doble() { tono(520, 0.12, { tipo: 'square', vol: 0.05, fin: 1040 }); tono(1040, 0.1, { tipo: 'triangle', vol: 0.06, a: 0.05 }); },
   alerta() { [880, 880, 880].forEach((f, i) => tono(f, 0.09, { tipo: 'square', vol: 0.05, a: i * 0.16 })); },
   rafaga() { tono(260, 1.4, { tipo: 'sawtooth', vol: 0.03, fin: 620 }); tono(390, 1.4, { tipo: 'triangle', vol: 0.05, fin: 180, a: 0.2 }); },
+  rayo() { tono(1400, 0.16, { tipo: 'sawtooth', vol: 0.06, fin: 90 }); tono(70, 0.7, { tipo: 'sawtooth', vol: 0.08, fin: 32, a: 0.04 }); this.trueno(); },
   hielo() { [1568, 1976, 2637].forEach((f, i) => tono(f, 0.2, { tipo: 'triangle', vol: 0.06, a: i * 0.07 })); },
   latido(d = 3) { const v = 0.12 + 0.12 * Math.max(0, 1 - d / 6); tono(62, 0.12, { vol: v, fin: 45 }); tono(55, 0.14, { vol: v * 0.8, a: 0.15, fin: 40 }); },
   niebla() { tono(110, 1.1, { tipo: 'sawtooth', vol: 0.05, fin: 70 }); tono(165, 1.1, { tipo: 'triangle', vol: 0.07, fin: 98 }); },

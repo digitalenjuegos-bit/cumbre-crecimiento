@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { crearPaisaje } from './altura.js';
 import { crearMovimiento } from './movimiento.js';
+import { crearCima } from './cima.js';
+import { crearNoche } from './noche.js';
 import { M, G, pieza, TINTA, rampa, modelo3d, lote, hay, toonFragil, toon, MAT } from './modelos3d.js';
 import { crearEscalador } from './escalador.js';
 import { crearTormenta } from './tormenta.js';
@@ -35,13 +37,13 @@ export function crearEscena(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
 
   /* Cielo: degradado en una esfera grande que sigue a la cámara */
-  const uCielo = { arriba: { value: new THREE.Color('#6fd0ff') }, abajo: { value: new THREE.Color('#d9f4ff') }, noche: { value: 0 }, destello: { value: 0 }, pant: { value: new THREE.Vector2(1, 1) } };
+  const uCielo = { arriba: { value: new THREE.Color('#6fd0ff') }, abajo: { value: new THREE.Color('#d9f4ff') }, noche: { value: 0 }, destello: { value: 0 }, velo: { value: 0 }, pant: { value: new THREE.Vector2(1, 1) } };
   const cielo = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: uCielo,
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     /* noche: 0 = de día (todo el juego) · 1 = noche a la izquierda (portada ancha) · 2 = noche arriba (portada en celular) */
-    fragmentShader: 'uniform vec3 arriba, abajo; uniform float noche, destello; uniform vec2 pant; varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.45,0.0,1.0); vec3 c = mix(abajo, arriba, t);' +
+    fragmentShader: 'uniform vec3 arriba, abajo; uniform float noche, destello, velo; uniform vec2 pant; varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.45,0.0,1.0); vec3 c = mix(abajo, arriba, t);' +
       ' if (noche > 0.5) { vec2 u = gl_FragCoord.xy / pant; float n = noche < 1.5 ? 1.0 - smoothstep(0.30, 0.56, u.x + sin(u.y * 7.0) * 0.025 - u.y * 0.05) : smoothstep(0.40, 0.66, u.y);' +
-      ' vec3 osc = mix(vec3(0.20, 0.13, 0.36), vec3(0.035, 0.03, 0.12), smoothstep(0.15, 0.95, u.y)) + vec3(0.62, 0.58, 0.95) * destello * (0.35 + 0.5 * u.y); c = mix(c, osc, n); } gl_FragColor = vec4(c, 1.0); }' }));
+      ' vec3 osc = mix(vec3(0.20, 0.13, 0.36), vec3(0.035, 0.03, 0.12), smoothstep(0.15, 0.95, u.y)) + vec3(0.62, 0.58, 0.95) * destello * (0.35 + 0.5 * u.y); c = mix(c, osc, n); } if (velo > 0.0) c = mix(c, mix(vec3(0.17, 0.13, 0.34), vec3(0.04, 0.035, 0.14), t), velo) + vec3(0.5, 0.47, 0.8) * destello * velo * (0.3 + 0.5 * t); gl_FragColor = vec4(c, 1.0); }' }));
   scene.add(cielo);
   /* Estrellas que aparecen en las etapas altas */
   const estrellasGeo = new THREE.BufferGeometry(), ePos = [];
@@ -49,8 +51,8 @@ export function crearEscena(canvas) {
   estrellasGeo.setAttribute('position', new THREE.Float32BufferAttribute(ePos, 3));
   const estrellas = new THREE.Points(estrellasGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.6, transparent: true, opacity: 0, depthWrite: false })); scene.add(estrellas);
 
-  const paisaje = crearPaisaje({ scene, camera, abajo: uCielo.abajo.value });   /* ciudad, mar de nubes, luna y aurora según la altura */
-  scene.add(new THREE.HemisphereLight('#ffffff', '#8f86b8', 1.15));
+  const paisaje = crearPaisaje({ scene, camera, abajo: uCielo.abajo.value, velo: uCielo.velo });   /* ciudad, mar de nubes, luna y aurora según la altura */
+  const luzCielo = new THREE.HemisphereLight('#ffffff', '#8f86b8', 1.15); scene.add(luzCielo);
   const sol = new THREE.DirectionalLight('#fff8ea', 1.95); sol.position.set(-5, 9, 10); scene.add(sol, sol.target);
 
   /* Halo de luz: un sprite con degradado que se suma al color (brillo barato) */
@@ -159,7 +161,7 @@ export function crearEscena(canvas) {
     return g;
   }
 
-  let mallas = [];
+  let mallas = [], cima = null, platCima = null;
   /* Objetos que caen: saco de impuestos, pesa de deuda o ancla de precios, con un rayo rojo de aviso */
   const grupoCaidas = new THREE.Group(); scene.add(grupoCaidas); const mallasCaida = new Map();
   const matAviso = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.25, depthWrite: false });
@@ -237,6 +239,7 @@ export function crearEscena(canvas) {
     mallas = plats.map(p => { const m = modelo(p); m.position.set(p.x, p.y, 0); scene.add(m); return m; });
     /* Dos islas por etapa, a la altura de esa etapa, a ambos lados de la torre */
     islasEtapa.clear(); anim.length = 0; for (let k = halos.length - 1; k >= 0; k--) { let o = halos[k]; while (o.parent) o = o.parent; if (o !== scene) halos.splice(k, 1); }
+    platCima = etapaDe ? plats[plats.length - 1] : null; if (cima) cima.poner(platCima);
     if (!etapaDe) return;
     const rangos = {}, rx = {}; plats.forEach((p, i) => { const e = etapaDe(i); (rangos[e] = rangos[e] || []).push(p.y); (rx[e] = rx[e] || []).push(p.x); });
     Object.entries(rangos).forEach(([e, ys]) => { e = +e; const y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -254,7 +257,7 @@ export function crearEscena(canvas) {
 
   /* Al llegar cada archivo se cambian las figuras simples por los modelos, sin mover nada del juego */
   const rehacer = () => { if (ultima) construir(...ultima); };
-  lote('plataformas').then(ok => ok && rehacer());
+  lote('plataformas').then(ok => ok && rehacer()); lote('cumbre').then(ok => ok && rehacer());
   lote('objetos').then(ok => { if (!ok) return; rehacer(); nubes.forEach((n, k) => { n.clear(); const m = modelo3d('cielo' + k % 3, { borde: 0, mats: { liso: mNube } }); m.rotation.y = (k % 2) * Math.PI; n.add(m); });
     regalo.children.filter(h => h !== hReg).forEach(h => regalo.remove(h)); regalo.add(modelo3d('regalo', { borde: 0.024 })); orbes.forEach(m => scene.remove(m)); orbes.clear(); mallasCaida.forEach(g => grupoCaidas.remove(g)); mallasCaida.clear(); });
   /* ── Escalador (ver escalador.js): bolita redonda propia, con ojos grandes, gorra con linterna, bracitos y botas ── */
@@ -329,6 +332,8 @@ export function crearEscena(canvas) {
   function polvo(x, y, fuerza = 1) { for (let k = 0; k < 10 * fuerza; k++) { const s = k % 2 ? 1 : -1; particula(x + s * Math.random() * 0.2, y + 0.05, 0.2 + Math.random() * 0.3, '#ffffff', { vx: s * (1 + Math.random() * 2) * fuerza, vy: Math.random() * 0.8, vida: 0.5, tam: 0.1, grav: 0, crece: 0.25 }); } }
   function confeti(x, y, n = 60) { movi.gala(x, y, n); const cs = ['#ff4d5a', '#ffd23f', '#4fd1a5', '#5fb8ff', '#b58cff', '#ff9ab8']; for (let k = 0; k < n; k++) particula(x, y, 0.4, cs[k % 6], { vx: (Math.random() - 0.5) * 7, vy: 4 + Math.random() * 5, vz: (Math.random() - 0.5) * 4, vida: 1.8, tam: 0.12, grav: 7, caja: true }); }
   const anillos = [], movi = crearMovimiento({ scene, renderer, camera, polvo });   /* efectos de movimiento: solo dibujan */
+  cima = crearCima({ scene, fx: movi.fx, halo }); cima.poner(platCima);
+  const noche = crearNoche({ scene, camera, fx: movi.fx }), nubeDia = new THREE.Color('#ffffff'), nubeNoche = new THREE.Color('#5a5688');
   function anillo(x, y, color = '#7fe0ff') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })); m.position.set(x, y, 0.2); m.rotation.x = Math.PI / 2; m.userData.t = 0; scene.add(m); anillos.push(m); }
 
   /* Líneas de velocidad al caer rápido */
@@ -348,10 +353,10 @@ export function crearEscena(canvas) {
     /* Las nubes blancas se encogen al entrar en la noche */
     nubes.forEach(n => { v.copy(n.position).project(camera); n.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(ancha ? v.x : -v.y, ancha ? 0.12 : -0.05, ancha ? 0.42 : 0.25))); });
   }
-  let bruma = null, monstruo = null, asoma = 0, xMonstruo = 0;
+  let pres = 0, bruma = null, monstruo = null, asoma = 0, xMonstruo = 0;
   /* La Recesión asoma de la niebla cuando está cerca del escalador; en la portada es la villana */
   function pintarRecesion(e, t, dt) {
-    const s = e.yo, d = e.niebla == null ? 99 : s.y - e.niebla, ver = e.portada || d < 8;
+    const s = e.yo, d = e.niebla == null ? 99 : s.y - e.niebla, vi = e.portada ? null : e.villana, ver = e.portada || d < 8 || !!(vi && vi.presente) || pres > 0.01;
     if (!ver && asoma < 0.01) { if (monstruo) monstruo.g.visible = false; return; }
     if (!monstruo) { monstruo = crearRecesion(); scene.add(monstruo.g); xMonstruo = s.x; }
     const m = monstruo.g; m.visible = true;
@@ -360,8 +365,12 @@ export function crearEscena(canvas) {
       let y = -0.3; if (!ancha) { v.set(0, 1 - 2 * (e.tarjeta || innerHeight * 0.4) / innerHeight, 0.5).unproject(camera).sub(camera.position); y = camera.position.y + v.y * (-3.2 - camera.position.z) / v.z - 1.55; }
       m.position.set(ancha ? cam.x - an * 1.02 : cam.x, y + Math.sin(t / 1300) * 0.12, -3.2); m.scale.setScalar(ancha ? 1.5 : 1.15); m.rotation.y = ancha ? 0.35 : 0; monstruo.animar(t, ancha ? 0.9 : Math.sin(t / 1900) * 0.7, ancha ? -0.25 : -0.7, 0.55 + Math.sin(t / 1500) * 0.35); return; }
     asoma += ((d < 8 ? Math.min(1, (8 - d) / 5) : 0) - asoma) * Math.min(1, dt * 2.5); xMonstruo += (s.x - xMonstruo) * Math.min(1, dt * 1.2);
-    m.position.set(xMonstruo, (e.niebla ?? s.y - 9) - 3.6 + asoma * 2.9, -2.4); m.scale.setScalar(0.95); m.rotation.y = 0;
-    monstruo.animar(t, Math.max(-1, Math.min(1, (s.x - xMonstruo) / 3)), 0.8, asoma);
+    /* Al llegar y al atacar se alza por el borde de abajo; para soplar se pone del lado del viento e infla el cuerpo */
+    pres += ((vi && vi.presente ? 1 : 0) - pres) * Math.min(1, dt * 3.2); const sop = vi && vi.aviso && vi.aviso.tipo === 'soplido' ? 1 - vi.aviso.resta : 0, an = Math.tan(22.5 * Math.PI / 180) * (cam.d + 2.4);
+    if (vi && vi.dir) xMonstruo += (s.x - vi.dir * Math.min(4.6, an * camera.aspect * 0.6) - xMonstruo) * Math.min(1, dt * 4);
+    const yN = (e.niebla ?? s.y - 9) - 3.6 + asoma * 2.9, yA = cam.y - an - 0.5 + (camera.aspect < 0.75 ? 2.6 : 0);
+    m.position.set(xMonstruo, yN + Math.max(0, yA - yN) * pres, -2.4); m.scale.set(0.95 * (1 + sop * 0.28), 0.95 * (1 + sop * 0.12), 0.95); m.rotation.y = 0;
+    monstruo.animar(t, Math.max(-1, Math.min(1, (s.x - xMonstruo) / 3)), 0.8, Math.max(asoma, pres));
   }
   function pintarNiebla(y, t, lim = 999) {
     if (y == null) { if (bruma) bruma.g.visible = false; return; }
@@ -426,14 +435,17 @@ export function crearEscena(canvas) {
     const et = Math.min(ETAPAS.length - 1, Math.max(0, e.etapa || 0));
     cArr.set(ETAPAS[et].cielo[0]); cAba.set(ETAPAS[et].cielo[1]);
     uCielo.arriba.value.lerp(cArr, Math.min(1, dt * 1.5)); uCielo.abajo.value.lerp(cAba, Math.min(1, dt * 1.5));
+    { const q = noche.mover(dt, { noche: e.portada ? 0 : e.noche || 0, aviso: e.villana && e.villana.aviso, trueno: e.trueno }); if (!e.portada) { uCielo.velo.value = q.velo; uCielo.destello.value = q.luz; } else uCielo.velo.value = 0;
+      const kn = e.portada ? 0 : q.velo; luzCielo.intensity = 1.15 * (1 - kn * 0.2) + q.luz * 0.5 * kn; sol.intensity = 1.95 * (1 - kn * 0.22); mNube.color.copy(nubeDia).lerp(nubeNoche, kn); mNube.emissiveIntensity = 0.3 * (1 - kn * 0.8); }
     estrellas.material.opacity += ((et >= 5 ? (et - 4) * 0.3 : 0) - estrellas.material.opacity) * Math.min(1, dt);
     { const pl = e.plats || [], cima = pl.length ? pl[pl.length - 1].y : 1; paisaje.mover(dt, { cam, alto: cam.y / Math.max(1, cima), portada: e.portada, equipo: movi.fx.potencia }); }
     fondo.position.y = cam.y * 0.8; fondo.children.forEach(i => { i.position.y += Math.sin(t / 1500 + i.userData.f) * 0.004; });
+    cima.mover(dt, t, cam.y);
     halos.forEach(h => { if (h.parent && h.parent.visible !== false) h.scale.setScalar(h.userData.tam * (1 + Math.sin(t / 260 + h.userData.f) * 0.15 * h.userData.latido)); });
     islasEtapa.children.forEach(i => { i.visible = Math.abs(i.position.y - cam.y) < 45 && Math.abs(i.position.x - cam.x) < 70; i.position.y = i.userData.y + Math.sin(t / 1800 + i.userData.f) * 0.3; });
     anim.forEach(a => { if (a.tipo === 'gira') a.o.rotation.z += dt * a.v; else if (a.tipo === 'humo') { const k = (t / 2500 + a.f) % 1; a.o.position.y = a.base + k * 1.8; a.o.scale.setScalar(0.25 + k * 0.4); }
       else if (a.tipo === 'parpadea') a.o.visible = Math.sin(t / 300) > 0; else if (a.tipo === 'llama') a.o.scale.y = 0.6 + Math.sin(t / 50) * 0.15; });
-    nubes.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > cam.x + 30) n.position.x -= 60; if (n.position.x < cam.x - 30) n.position.x += 60; if (n.position.y < cam.y - 25) n.position.y += 50; if (n.position.y > cam.y + 25) n.position.y -= 50; });
+    nubes.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > cam.x + 30) n.position.x -= 60; if (n.position.x < cam.x - 30) n.position.x += 60; if (n.position.y < cam.y - 25) n.position.y += 50; if (n.position.y > cam.y + 25) n.position.y -= 50; const q = !e.portada && platCima; n.visible = !(q && Math.abs(n.position.x - q.x) < 8 && n.position.y > q.y - 3 && n.position.y < q.y + 9); });   /* ninguna tapa el monumento de la cima */
 
     /* Plataformas */
     (e.plats || []).forEach((p, i) => { const m = mallas[i]; if (!m) return;
@@ -530,5 +542,5 @@ export function crearEscena(canvas) {
     movi.cuadro(e, s, dt, { yo, cabeza, brazos });
     renderer.render(scene, camera);
   }
-  return { movi, ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  return { movi, rayo: noche.caer, fiesta: () => cima.fiesta(), ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }

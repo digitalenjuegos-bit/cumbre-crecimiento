@@ -35,11 +35,11 @@ export function crearAtaques({ sala, st, avisar, alCambiar, alLlegar, alAcabar, 
   const a = st.atq = Object.assign({ n: 0, listos: 0, escudo: 1, dados: 0, usados: 0 }, st.atq);
   let s = null, vistos = null, cola = null, alerta = 0, efecto = null, prot = 0, resp = [], calma = 0, publicado = '', enviando = false, ultimo = { tipo: '', para: '' };
   const enviados = new Map();                    /* los que aún no tienen respuesta: n → tipo */
-  const vale = () => !!(s && s.estado === 'jugando' && s.op && s.op.ataques === 'si' && s.jugadores.length > 1 && !st.cumbre);
+  const vale = () => !!(s && s.estado === 'jugando' && s.op && s.op.ataques === 'si' && s.jugadores.length > 1 && !st.cumbre && !st.agotado);
   const ocupado = () => !!(cola || efecto || prot > 0);
   const siguiente = () => ORDEN[a.usados % ORDEN.length];
   async function publicar() {
-    const txt = escribir({ n: a.n, tipo: ultimo.tipo, para: ultimo.para, prot: ocupado() || st.cumbre, resp }); if (txt === publicado) return true;
+    const txt = escribir({ n: a.n, tipo: ultimo.tipo, para: ultimo.para, prot: ocupado() || st.cumbre || !!st.agotado, resp }); if (txt === publicado) return true;
     const antes = publicado; publicado = txt; const ok = await sala.evento(txt); if (!ok && publicado === txt) publicado = antes; return ok;
   }
   const contestar = (c, r) => { resp = [...resp, c.de + ':' + c.n + ':' + r].slice(-3); publicar(); };
@@ -58,6 +58,7 @@ export function crearAtaques({ sala, st, avisar, alCambiar, alLlegar, alAcabar, 
       if (!ok) { ultimo = previo; avisar('No salió: revisa el internet. Conservas tu ataque.', 2500); return; }
       a.listos--; a.usados++; enviados.set(a.n, tipo); guardar(); alCambiar(); avisar(ATAQUES[tipo].ico + ' ¡Enviado a un rival!', 2000);
     },
+    retirar() { cola = null; alerta = 0; efecto = null; publicar(); alCambiar(); },   /* terminó de escalar: ya no lo pueden atacar */
     /* Botón de escudo: solo sirve mientras dura el aviso */
     bloquear() { if (!cola || !(alerta > 0) || a.escudo < 1) return false; a.escudo--; const c = cola; cola = null; alerta = 0; prot = PROTEGIDO; contestar(c, 'e'); guardar(); alBloquear(c.tipo); alCambiar(); return true; },
     /* Cada lectura de la sala: solo anota lo que llega, nunca mueve al escalador */

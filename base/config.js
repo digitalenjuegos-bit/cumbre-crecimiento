@@ -30,7 +30,8 @@ export const JUEGO = {
     { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
     { clave: 'energia', etiqueta: 'Energía por respuesta correcta', opciones: [['generosa', 'Generosa (18 saltos)'], ['normal', 'Normal (14 saltos)'], ['justa', 'Justa (10 saltos)']], defecto: 'generosa' },
     { clave: 'personajes', etiqueta: 'Personajes', opciones: [['libres', 'Libres (cada uno con ventaja y desventaja)'], ['equilibrado', 'Solo Equilibrado (todos con Chispa)']], defecto: 'libres' },
-    { clave: 'suspenso', etiqueta: 'Suspenso', opciones: [['intenso', 'Intenso (niebla que persigue, menos puntos guardados y derrumbe final)'], ['tranquilo', 'Tranquilo (como antes)']], defecto: 'intenso' }
+    { clave: 'suspenso', etiqueta: 'Suspenso', opciones: [['intenso', 'Intenso (La Recesión persigue y ataca de noche, menos puntos guardados y derrumbe final)'], ['tranquilo', 'Tranquilo (como antes)']], defecto: 'intenso' },
+    { clave: 'tope', etiqueta: 'Tiempo máximo de escalada (no cuenta lo que tarda en leer y responder)', opciones: [['6', '6 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['15', '15 minutos'], ['no', 'Sin límite']], defecto: '10' }
   ]
 };
 
