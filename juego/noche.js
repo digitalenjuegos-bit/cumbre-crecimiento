@@ -2,7 +2,7 @@
    Una sola malla para la lluvia. En equipos lentos cae menos; con «reducir movimiento» no hay relámpagos. Solo dibuja. */
 import * as THREE from 'three';
 
-export function crearNoche({ scene, camera, fx }) {
+export function crearNoche({ ef = () => false, scene, camera, fx }) {
   const N = 240, sem = new Float32Array(N * 12), pos = new Float32Array(N * 12), idx = [];
   for (let k = 0; k < N; k++) { const a = Math.random(), b = Math.random(), c = Math.random(); for (let q = 0; q < 4; q++) { sem.set([a, b, c], (k * 4 + q) * 3); pos.set([q % 2 ? 0.5 : -0.5, q < 2 ? 0.5 : -0.5, 0], (k * 4 + q) * 3); } idx.push(k * 4, k * 4 + 2, k * 4 + 1, k * 4 + 1, k * 4 + 2, k * 4 + 3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('sem', new THREE.BufferAttribute(sem, 3)); geo.setIndex(idx);
@@ -38,6 +38,6 @@ export function crearNoche({ scene, camera, fx }) {
     if (rayoT > 0) { rayoT -= dt; rayo.visible = rayoT > 0; rayo.children.forEach(m => { m.material.opacity = m.userData.o * Math.min(1, rayoT / 0.22); }); }
     return { velo, luz };
   }
-  function caer(x, y) { rayo.position.set(x, y, 0.5); rayo.scale.x = Math.random() < 0.5 ? 1 : -1; rayo.visible = true; rayoT = 0.42; if (!fx.calma) luz = 0.75; fx.estallido(x, y + 0.15, 0.6, '#ffe14a', 26, 1, { color2: '#b58cff', tam: 0.3, vida: 0.5 }); fx.onda(x, y + 0.08, 0.3, '#ffe14a', { radio: 1.9 }); }
+  function caer(x, y) { rayo.position.set(x, y, 0.5); rayo.scale.x = Math.random() < 0.5 ? 1 : -1; rayo.visible = true; rayoT = 0.42; if (!fx.calma) luz = 0.75; if (ef('rayo', x, y + 0.25, 0.7, 0.75)) return; fx.estallido(x, y + 0.15, 0.6, '#ffe14a', 26, 1, { color2: '#b58cff', tam: 0.3, vida: 0.5 }); fx.onda(x, y + 0.08, 0.3, '#ffe14a', { radio: 1.9 }); }
   return { mover, caer };
 }

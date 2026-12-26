@@ -82,6 +82,7 @@ function cuadroPortada(t) {
   requestAnimationFrame(cuadroPortada);
 }
 requestAnimationFrame(cuadroPortada);
+if (E3) setTimeout(() => E3.conEfk(() => portada || !$('ccCapa').hidden), 1500);   /* efectos de Effekseer, en segundo plano */
 $('ccComo').addEventListener('click', () => { $('ccComoCapa').hidden = false; });
 /* Elegir personaje (se recuerda en este equipo): galería con ventajas, desventajas y barras */
 const ICONO = { chanchito: '🐷', orejas: '🐰', rayo: '⚡', aletas: '🍃', antena: '🧲', armadura: '🛡️', goggles: '🪂', cola: '🌀', resortes: '🔁' };

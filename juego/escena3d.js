@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
 import { crearPaisaje } from './altura.js';
+import { crearEfk } from './efk.js';
 import { crearMovimiento } from './movimiento.js';
 import { crearCima } from './cima.js';
 import { crearNoche } from './noche.js';
@@ -333,7 +334,7 @@ export function crearEscena(canvas) {
   function confeti(x, y, n = 60) { movi.gala(x, y, n); const cs = ['#ff4d5a', '#ffd23f', '#4fd1a5', '#5fb8ff', '#b58cff', '#ff9ab8']; for (let k = 0; k < n; k++) particula(x, y, 0.4, cs[k % 6], { vx: (Math.random() - 0.5) * 7, vy: 4 + Math.random() * 5, vz: (Math.random() - 0.5) * 4, vida: 1.8, tam: 0.12, grav: 7, caja: true }); }
   const anillos = [], movi = crearMovimiento({ scene, renderer, camera, polvo });   /* efectos de movimiento: solo dibujan */
   cima = crearCima({ scene, fx: movi.fx, halo }); cima.poner(platCima);
-  const noche = crearNoche({ scene, camera, fx: movi.fx }), nubeDia = new THREE.Color('#ffffff'), nubeNoche = new THREE.Color('#5a5688');
+  const noche = crearNoche({ scene, camera, fx: movi.fx, ef: movi.ef }), nubeDia = new THREE.Color('#ffffff'), nubeNoche = new THREE.Color('#5a5688');
   function anillo(x, y, color = '#7fe0ff') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })); m.position.set(x, y, 0.2); m.rotation.x = Math.PI / 2; m.userData.t = 0; scene.add(m); anillos.push(m); }
 
   /* Líneas de velocidad al caer rápido */
@@ -424,11 +425,12 @@ export function crearEscena(canvas) {
   const nubeInfla = new THREE.Group(), matNubeI = new THREE.MeshLambertMaterial({ color: '#8d6bb8', emissive: '#4a2f6e', emissiveIntensity: 0.5, transparent: true, opacity: 0.92 });
   [[0, 0, 0.42], [-0.42, -0.06, 0.3], [0.42, -0.06, 0.3], [0.16, 0.2, 0.3]].forEach(([x, y, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), matNubeI); m.position.set(x, y, 0); nubeInfla.add(m); }); nubeInfla.visible = false; scene.add(nubeInfla);
   const capaHielo = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 1.3), new THREE.MeshPhongMaterial({ color: '#a8ecff', emissive: '#3fa8d8', emissiveIntensity: 0.35, shininess: 90, transparent: true, opacity: 0.72 })); capaHielo.visible = false; scene.add(capaHielo);
-  function pintarAtaque(e, s, t) {
+  let xActual = 0, yActual = 0;
+  function pintarAtaque(e, s, t) { xActual = s.x; yActual = s.y;
     nubeInfla.visible = atqTipo === 'nube'; capaHielo.visible = atqTipo === 'hielo' && s.enSuelo && !!e.plats[s.plat]; if (!atqTipo) return;
     if (atqTipo === 'nube') { nubeInfla.position.set(s.x, s.y + 1.95 + Math.sin(t / 260) * 0.06, 0.2); if (Math.random() < 0.3) particula(s.x + (Math.random() - 0.5) * 0.9, s.y + 1.7, 0.3, '#c9a6ff', { vy: -1.5, vida: 0.6, tam: 0.05, grav: 3 }); }
     if (capaHielo.visible) { const p = e.plats[s.plat]; capaHielo.scale.x = p.w; capaHielo.position.set(p.xAhora ?? p.x, s.y + 0.02, 0.15); if (Math.random() < 0.25) particula(s.x + (Math.random() - 0.5) * p.w, s.y + 0.1, 0.5, '#ffffff', { vy: 0.7, vida: 0.6, tam: 0.05, grav: 0 }); }
-    if (atqTipo === 'viento' && Math.random() < 0.8) particula(s.x - atqDir * (2 + Math.random() * 3), s.y + Math.random() * 2.2 - 0.2, 0.4 + Math.random(), Math.random() < 0.7 ? '#ffffff' : '#bfe8ff', { vx: atqDir * (9 + Math.random() * 5), vida: 0.65, tam: 0.07, grav: 0, caja: true });
+    if (atqTipo === 'viento' && !movi.sigue({ id: 'viento', n: 'viento', x: s.x - atqDir * 3.4, y: s.y - 0.1, z: 0.6, giro: atqDir * Math.PI / 2, esc: 1 }) && Math.random() < 0.8) particula(s.x - atqDir * (2 + Math.random() * 3), s.y + Math.random() * 2.2 - 0.2, 0.4 + Math.random(), Math.random() < 0.7 ? '#ffffff' : '#bfe8ff', { vx: atqDir * (9 + Math.random() * 5), vida: 0.65, tam: 0.07, grav: 0, caja: true });
   }
   const capa = document.createElement('div'); capa.className = 'cc-textos'; document.body.append(capa);
   const textos = [];
@@ -569,7 +571,9 @@ export function crearEscena(canvas) {
     pintarNiebla(e.portada ? (camera.aspect > 1.1 ? 1.1 : -1.1) + Math.sin(t / 1700) * 0.15 : e.niebla, t, e.portada && camera.aspect > 1.1 ? -4.2 : 999); pintarRecesion(e, t, dt); pintarTormenta(e, dt);
     ponerOtros(e.otros, t); pintarAtaque(e, s, t);
     movi.cuadro(e, s, dt, { yo, cabeza, brazos });
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); movi.encima(dt);
   }
-  return { movi, rayo: lanzarRayo, fiesta: () => cima.fiesta(), ataque: (tipo, dir = 1) => { atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
+  /* quieto(): cuándo se puede arrancar sin que se note */
+  async function conEfk(quieto) { movi.ponEfk(await crearEfk({ renderer, camera, quieto, activo: () => movi.fx.potencia > 0.5, nombres: ['salto', 'cae', 'doble', 'gala', 'rayo', 'viento', 'hielo'] })); return !!movi.efk; }
+  return { conEfk, movi, rayo: lanzarRayo, fiesta: () => cima.fiesta(), ataque: (tipo, dir = 1) => { if (tipo === 'hielo' && atqTipo !== 'hielo') movi.ef('hielo', xActual, yActual + 0.4, 0.6, 0.7); atqTipo = tipo; atqDir = dir; }, info: () => ({ llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }), personaje: personajeVisual, accesorio, poder, zoom: () => { zoom = (zoom + 1) % 3; localStorage.setItem('cc_zoom', zoom); return ['CERCA', 'NORMAL', 'LEJOS'][zoom]; }, colores: (ch, ca) => { mChaqueta.color.set(ch); mCasco.color.set(ca); }, cara: (tipo, seg = 1.5) => { caraTipo = tipo; caraT = seg; }, construir, render, chispear, polvo, confeti, anillo, texto, aPantalla, sacudir: f => { sacudida = Math.max(sacudida, f); }, quitarTextos: () => capa.remove() };
 }
