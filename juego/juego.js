@@ -16,6 +16,7 @@ import { avisoTiempo } from '../base/candado.js';
 import { avisoPlazo } from '../base/tareas.js';
 import { LS } from '../base/config.js';
 import { sonar, alternarMudo, estaMudo, musica } from './sonido.js';
+import { oirSala, musicaSala, nivelSala, sonidoSala } from './musica.js';
 import { crearRetratos } from './retratos3d.js';
 import { crearEscena, ETAPAS, FORMAS } from './escena3d.js';
 import * as PF from './perfil.js';
@@ -129,6 +130,7 @@ const sesion = await iniciarEvaluacion({
   alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
+if (!sesion.tarea) oirSala({ ada: sesion.examen.codigo, curso: sesion.estudiante.curso, prueba: sesion.prueba }).catch(() => {});   /* música de la sala: nunca frena la entrada */
 const sala = sesion.tarea ? null : await entrarSala({ sesion, personaje: sesion.estadoGuardado ? sesion.estadoGuardado.personaje : sesion.ajustes.personajes === 'equilibrado' ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id });
 portada = false;
 $('portada').hidden = true; $('ccComoCapa').hidden = true; $('ccPjCapa').hidden = true;
@@ -710,7 +712,7 @@ function cuadro(now) {
     if (n) hud();
   } else acum = 0;
   if (E3) E3.render({ yo, plats, orbes, caidas, ade: adelante(), etapa: etapaDe(Math.max(1, yo.plat)), racha: st.racha, sueloBajo: sueloBajo(), marca: marcaAterrizaje(), regalo: st.regalo != null ? { x: xDe(st.regalo), y: topeDe(st.regalo) + 0.8 } : null, mejor: st.alturaMax, otros: companeros(now), niebla: st.agotado && INTENSO ? (cubre = Math.min(yo.y + 1.5, (cubre ?? st.niebla ?? yo.y - 9) + 0.07)) : hayNiebla() ? st.niebla : null, noche: cuantaNoche(), trueno: () => sonar.trueno(), villana: villana && hayNiebla() ? { aviso: villana.aviso, presente: llegadaT > 0 || villana.ocupada || !!st.agotado, dir: (villana.aviso || villana.efecto || {}).tipo === 'soplido' ? (villana.aviso || villana.efecto).dir : 0 } : null }, now);
-  musica(corriendo && !pausado, etapaDe(Math.max(1, yo.plat)), enFinal(), hayNiebla());
+  nivelSala(pausado ? 0 : abierta() ? 0.5 : 1); musica(corriendo && !pausado && !musicaSala(), etapaDe(Math.max(1, yo.plat)), enFinal(), hayNiebla());
   if (corriendo) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); else guardar(); });
