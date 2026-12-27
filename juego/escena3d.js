@@ -500,7 +500,7 @@ export function crearEscena(canvas) {
     mallasCaida.forEach((g, id) => { if (!vivos.has(id)) { grupoCaidas.remove(g); mallasCaida.delete(id); } });
 
     /* Escalador: estirar y aplastar, carrera, brazos, mirada */
-    yo.position.set(s.x, s.y, 0.15);
+    yo.position.set(s.x, s.y, 0.15); yo.scale.setScalar(e.portada ? (camera.aspect > 1.95 ? 2 : camera.aspect > 1.1 ? 2.4 : 1.5) : 1.3);   /* en la portada es protagonista */
     if (s.paraca) { if (!paraca.visible) { paraca.visible = true; paracaT = 0; } paracaT = Math.min(1, paracaT + dt * 4);
       const ab = 0.2 + 0.8 * (1 - Math.pow(1 - paracaT, 3)); cupula.scale.set(ab, 0.6 + 0.4 * ab, ab); paraca.rotation.z = Math.sin(t / 380) * 0.12 - (s.vx || 0) * 0.04; }
     else if (paraca.visible) paraca.visible = false;

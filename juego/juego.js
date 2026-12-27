@@ -70,14 +70,19 @@ const E3 = crearEscena($('ccEscena')); window.__E3 = E3;   /* solo para pruebas 
 if (!E3) document.body.insertAdjacentHTML('afterbegin', '<p class="cc-sin3d">Este equipo no puede mostrar gráficos 3D (WebGL). Prueba con otro navegador o computador.</p>');
 generar(80); if (E3) E3.construir(plats, etapaDe);
 const yo = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, enSuelo: true, plat: 0, aplastaT: 0, coyote: 0, buffer: 0, despegue: 0, dobleUsado: false };
-let portada = true, tSim = 0;
+let portada = true, tSim = 0, portadaAntes = 0, portadaC = 0, portadaEnAire = false;
 const tarjetaY = () => { const c = document.querySelector('#inicio .ev-card, #inicio .ev-start'); return c ? c.getBoundingClientRect().top : 0; };
 function cuadroPortada(t) {
   if (!portada || !E3) return;
-  /* El escalador de la portada salta solo entre el piso y la primera plataforma */
-  const fase = (t / 1100) % 2, h = Math.max(0, Math.sin(Math.min(1, fase) * Math.PI)) * 1.6;
-  yo.y = h; const asp = innerWidth / innerHeight, anchoMedio = Math.max(12, 6.2 / (0.4142 * asp)) * 0.85 * 0.4142 * asp;   /* medio ancho visible de la portada */
-  yo.x = (asp < 0.75 ? 0 : anchoMedio * 0.72) + Math.sin(t / 1800) * 0.4; yo.enSuelo = h < 0.05; yo.vx = Math.cos(t / 1800) * 2; yo.dir = yo.vx >= 0 ? 1 : -1;
+  /* El escalador huye, salta, mira con susto a La Recesión y se anima: 10 s que se repiten */
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, c = quieto ? 7.2 : (t / 1000) % 10, dt = Math.min(0.05, (t - (portadaAntes || t)) / 1000), ll = u => portadaC < u && c >= u && c - u < 1; portadaAntes = t;
+  const asp = innerWidth / innerHeight, anchoMedio = Math.max(12, 6.2 / (0.4142 * asp)) * 0.85 * 0.4142 * asp;   /* medio ancho visible de la portada */
+  const SALTOS = [[1.1, 0.75, 1.5], [4.3, 0.55, 0.8], [4.95, 0.95, 2.4], [8.6, 0.7, 1.3]], pasos = [[0, -0.9], [1.1, -0.1], [1.85, 0.7], [4.3, 0.7], [4.85, 0.45], [5.9, -0.2], [7.6, -0.2], [8.6, -0.75], [9.3, -0.9], [10, -0.9]];
+  const k = pasos.findIndex(q => q[0] > c), [ta, xa] = pasos[k - 1], [tb, xb] = pasos[k], xx = xa + (xb - xa) * (c - ta) / (tb - ta), sal = SALTOS.find(q => c >= q[0] && c < q[0] + q[1]), u = sal ? (c - sal[0]) / sal[1] : 0;
+  yo.y = sal ? 4 * u * (1 - u) * sal[2] : 0; yo.vy = sal ? 4 * (1 - 2 * u) * sal[2] / sal[1] : 0; yo.enSuelo = !sal; yo.vx = (xb - xa) / (tb - ta) * 2.2;
+  yo.x = (asp < 0.75 ? 0 : anchoMedio * (asp > 1.7 && asp < 1.95 ? 0.68 : 0.6)) + xx * (asp < 0.75 ? 0.6 : 1); if (Math.abs(yo.vx) > 0.2) yo.dir = yo.vx > 0 ? 1 : -1; if (c > 2.5 && c < 4.2) yo.dir = -1;
+  yo.aplastaT = Math.max(0, yo.aplastaT - dt * 3); if (sal === undefined && portadaEnAire) { yo.aplastaT = 0.6; E3.chispear(yo.x, yo.y + 0.1, '#fff3df', 10, 0.8); } portadaEnAire = !!sal;
+  if (ll(2.4)) E3.cara('triste', 1.7); if (ll(4.4)) E3.cara('feliz', 3.4); if (ll(5.3)) E3.chispear(yo.x, yo.y + 1, '#ffd23f', 26, 1.6); portadaC = c;
   E3.render({ portada: true, trueno: sonar.trueno, tarjeta: tarjetaY(), yo, plats, orbes, etapa: 0, racha: 2, sueloBajo: 0 }, t);
   requestAnimationFrame(cuadroPortada);
 }
