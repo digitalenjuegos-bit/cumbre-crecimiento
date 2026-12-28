@@ -51,3 +51,14 @@ Equilibrio medido con el robot (15 preguntas, energía justa, 60 % de aciertos, 
 ## Sala en línea
 
 Cumbre es el primer juego con la sala de la base (ver README de `base-juegos-economia`). Los compañeros se ven en la montaña (los 12 más cercanos, versión liviana en `escena3d.js`), como puntos en el medidor y en el recuadro «Vas N.º de M». Gana quien llega antes a la cumbre; si no, quien subió más alto. No chocan ni estorban, y la nota depende solo de las respuestas.
+
+## Suspenso (ajuste por ADA)
+
+`suspenso`: `intenso` (por defecto) o `tranquilo` (las reglas de siempre). Queda fijo en cada partida (`st.suspenso`); una partida guardada sin el dato es tranquila. En intenso: la niebla de la recesión sube detrás del escalador (constantes `NIEBLA` en `juego.js`; solo avanza dentro de `paso()`, así que se detiene en preguntas, pausa y podio), desde la etapa 4 solo guardan las nubes, hay un paracaídas menos y los últimos 10 m se derrumban detrás del escalador. La torre es la misma en ambos modos. La niebla nunca termina la partida ni toca la nota. Prueba y robot de dificultad: `base-juegos-economia/qa/multijugador/aj.mjs`.
+
+## Efectos con Effekseer
+En salto, doble salto, caída, impacto del rayo, soplido, hielo y premios. Se definen en `modelos/efectos/generar.py`; ver `base-juegos-economia/efekseer/README.md`. Si no cargan, quedan los de `efectos.js`.
+
+## Decisiones de crecimiento (2026-12-27)
+En la primera nube de cada etapa se abre una decisión (`juego/decisiones.js`, reglas puras): consumir (gratis), capital (+salto y 8/15/21 % de saltos gratis), educación (+energía por acierto) o ahorrar en un fondo que paga el golpe cuando alcanza La Recesión (solo en intenso; lo que sobra se usa al final). Costo según número de preguntas (`costo`). El tiempo se detiene al decidir; una vez por etapa; se guarda en `st.eco`. Consumir siempre = juego de antes. Al final, tarjeta «Cómo creciste». No toca preguntas ni nota.
+Prueba: `base-juegos-economia/qa/multijugador/dc.mjs`. Robot por estrategia: `POL=educacion,capital@3 AC=.6 node aj.mjs dev robot chispa intenso generosa 24`.

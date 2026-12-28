@@ -22,6 +22,7 @@ import { crearEscena, ETAPAS, FORMAS } from './escena3d.js';
 import * as PF from './perfil.js';
 import { PERSONAJES, personaje, fisica } from './personajes.js';
 import { crearAtaques, ATAQUES } from './ataques.js';
+import * as DE from './decisiones.js';
 import { crearVillana, GOLPES, LLEGA } from './villana.js';
 
 const $ = id => document.getElementById(id);
@@ -125,7 +126,7 @@ $('ccComoCerrar').addEventListener('click', () => { $('ccComoCapa').hidden = tru
 let estabaEnPausa = false, pausado = false;
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
-  reglasExtra: 'Cada salto gasta 1 ⚡ de energía. Para recargar, responde preguntas: si aciertas ganas mucha energía y si fallas, poca. Escala la torre lo más alto que puedas; si caes, vuelves a la última nube con bandera.',
+  reglasExtra: 'Cada salto gasta 1 ⚡ de energía. Para recargar, responde preguntas: si aciertas ganas mucha energía y si fallas, poca. Escala la torre lo más alto que puedas; si caes, vuelves a la última nube con bandera. En cada etapa decides si consumes tu energía o la inviertes.',
   alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
   alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
@@ -153,6 +154,8 @@ const soloEquilibrado = sesion.ajustes.personajes === 'equilibrado';
 const elegido = soloEquilibrado ? 'chispa' : personaje(localStorage.getItem(LS + 'pj')).id;
 let st = Object.assign({ personaje: elegido, fase: 'escalar', x: 0, y: 0, energia: 8 + fisica(elegido).energiaIni, alturaMax: 0, caidas: 0, piso: 0, tomados: [], etapa: 0, tiempoMs: 0, cumbre: false, racha: 0, suspenso: INTENSO ? 'intenso' : 'tranquilo', tope: +sesion.ajustes.tope || 0, paracaidas: fisica(elegido).paracaidas - (INTENSO ? 1 : 0) }, sesion.estadoGuardado || {});
 if (!sesion.estadoGuardado && soloEquilibrado && localStorage.getItem(LS + 'pj') && localStorage.getItem(LS + 'pj') !== 'chispa') setTimeout(() => avisar('En esta evaluación todos juegan con Chispa, el personaje equilibrado.', 4000), 600);
+st.eco = Object.assign(DE.nueva(), st.eco || {});   /* decisiones de crecimiento (decisiones.js) */
+const COSTO = DE.costo(N, E_OK), impulso = () => DE.IMPULSO[st.eco.capital];
 PJ = fisica(st.personaje);      /* el personaje queda fijo durante toda la partida */
 if (E3) E3.personaje(personaje(st.personaje));
 /* Plataforma de ayuda: queda firme, quieta y con bandera verde */
@@ -188,6 +191,7 @@ function hud() {
   $('ccMedidorYo').style.bottom = Math.min(100, 100 * yo.y / plats[plats.length - 1].y) + '%';
   if (INTENSO) { const g = hayNiebla() ? yo.y - st.niebla : 99; $('ccMedidorNiebla').style.height = hayNiebla() ? Math.max(0, Math.min(100, 100 * st.niebla / plats[plats.length - 1].y)) + '%' : '0'; $('ccMedidorNiebla').hidden = !hayNiebla();
     $('ccPeligro').style.opacity = lentoT > 0 ? 0.75 : Math.max(0, Math.min(1, (7 - g) / 6)); }
+  { const d = st.eco, t = [d.capital && '🏭' + d.capital, d.educacion && '🎓' + d.educacion, d.fondo && '🏦' + d.fondo].filter(Boolean).join(' '), e = $('ccEco'); if (e.textContent !== t) e.textContent = t; e.hidden = !t; }
   const quedan = respondidas.size < N; $('ccResponder').hidden = !quedan;
   $('ccResponder').classList.toggle('urgente', quedan && st.energia === 0);
   $('ccMudo').textContent = estaMudo() ? '🔇' : '🔊';
@@ -240,7 +244,7 @@ function pulso() { const e = $('ccEnergia').parentElement; e.classList.remove('p
 /* ══════════ Preguntas ══════════ */
 const capa = $('ccCapa'), card = $('ccCard');
 const abierta = () => !capa.hidden;
-let botonesOp = null, botonSeguir = null;
+let botonesOp = null, botonSeguir = null, botonesDec = null;
 let preguntaPendiente = false, sueloT = 0;
 function abrirPregunta() {
   if (abierta() || terminado || enCuenta || cerrada) return;
@@ -261,11 +265,11 @@ function responder(p, i) {
   if (r.ok && st.racha % 3 === 0) ponerRegalo();
   const ataque = r.ok && atq ? atq.acierto(st.racha) : null;
   const extraRacha = st.racha >= 2 ? Math.min(3, st.racha - 1) : 0;
-  const gana = (r.ok ? E_OK : E_MAL) + extraRacha; st.energia += gana; pulso();
+  const educ = r.ok ? DE.porAcierto(st.eco, E_OK) : 0, gana = (r.ok ? E_OK : E_MAL) + extraRacha + educ; st.energia += gana; pulso();
   if (E3) { if (r.ok) { E3.confeti(yo.x, yo.y + 1, 30); E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); } }
   (r.ok ? sonar.acierto : sonar.fallo)();
   botonesOp.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
-  card.append(el('p', 'cc-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Ganas ' + gana + ' ⚡ de energía.' + (extraRacha ? ' 🔥 Racha de ' + st.racha + ': +' + extraRacha + ' extra.' : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + ' Ganas solo ' + gana + ' ⚡.'));
+  card.append(el('p', 'cc-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Ganas ' + gana + ' ⚡ de energía.' + (extraRacha ? ' 🔥 Racha de ' + st.racha + ': +' + extraRacha + ' extra.' : '') + (educ ? ' 🎓 Tu educación: +' + educ + '.' : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + ' Ganas solo ' + gana + ' ⚡.'));
   if (ataque) card.append(el('p', 'cc-fb ataque', '⚔ Ganaste un ataque: ' + ataque.ico + ' ' + ataque.nombre.toLowerCase() + '.'));
   if (r.explicacion) card.append(el('p', 'cc-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'); botonSeguir = el('button', 'ev-btn verde', st.cumbre || st.agotado ? (respondidas.size < N ? 'SIGUIENTE ▸' : 'VER MI RESULTADO ▸') : respondidas.size < N ? 'A ESCALAR ▸' : 'ÚLTIMO TRAMO ▸'); botonSeguir.type = 'button';
@@ -280,12 +284,41 @@ function cerrarPregunta() {
   else if (st.cumbre || st.agotado) finalizar();
 }
 
+/* ══════════ Decisión de cada etapa ══════════
+   Se abre sola en la primera nube de la etapa, con el escalador de pie; mientras decide, todo espera. */
+function tocaDecidir() {
+  const p = plats[yo.plat]; if (!yo.enSuelo || sueloT < 0.2 || yo.plat < 1 || !p || p.tipo !== 'piso' || p.final || st.cumbre || st.agotado || terminado || cerrada || enCuenta || abierta()) return false;
+  if (st.eco.hechas.includes(etapaDe(yo.plat))) return false;
+  return respondidas.size < N || st.energia > COSTO;   /* sin preguntas y sin energía no hay nada que decidir */
+}
+function abrirDecision() {
+  const et = etapaDe(yo.plat), quedan = N - respondidas.size, l = DE.opciones(st.eco, { energia: st.energia, c: COSTO, eOk: E_OK, quedan, recesion: INTENSO });
+  yo.buffer = 0; yo.vx = 0; teclas.clear(); card.textContent = ''; botonSeguir = null; botonesOp = null;
+  const caja = el('div', 'cc-ops cc-decs');
+  botonesDec = l.map((o, i) => {
+    const D = DE.OPCIONES[o.id], b = el('button', 'cc-dec ' + o.id), t = el('span', 'cc-dec-txt'); b.type = 'button'; b.dataset.id = o.id; b.disabled = !!o.no;
+    const nivel = o.id === 'capital' || o.id === 'educacion' ? ' · nivel ' + Math.min(DE.NIVEL_MAX, st.eco[o.id] + (st.eco[o.id] < DE.NIVEL_MAX ? 1 : 0)) + ' de ' + DE.NIVEL_MAX : '';
+    t.append(el('b', null, (i + 1) + '. ' + D.nombre + nivel), el('small', null, o.no || o.txt)); b.append(el('i', 'cc-dec-ico', D.ico), t, el('em', null, o.costo ? '−' + o.costo + ' ⚡' : 'Gratis'));
+    b.addEventListener('click', () => decidir(o.id, et)); caja.append(b); return b; });
+  card.append(el('h2', null, 'ETAPA ' + (et + 1) + ' · ' + ETAPAS[et].nombre.toUpperCase()), el('p', 'cc-q', '¿Qué haces con tu energía? Tienes ' + st.energia + ' ⚡.'), caja);
+  if (quedan && st.energia <= COSTO) { const f = el('div', 'ev-row'), b = el('button', 'cc-dec-resp', '⚡ RESPONDER UNA PREGUNTA PRIMERO'); b.type = 'button'; b.addEventListener('click', () => { capa.hidden = true; botonesDec = null; abrirPregunta(); }); f.append(b); card.append(f); }
+  capa.hidden = false; sonar.etapa();
+}
+function decidir(id, et) {
+  if (cerrada || terminado || !botonesDec || st.eco.hechas.includes(et)) return; botonesDec = null;
+  st.energia -= DE.elegir(st.eco, id, et, COSTO);
+  const D = DE.OPCIONES[id]; if (id !== 'consumir') { sonar.hito(); pulso(); if (E3) { E3.anillo(yo.x, yo.y + 0.6, '#ffd23f'); E3.cara('feliz', 1.5); } } else sonar.energia();
+  avisar(D.ico + ' ' + (id === 'consumir' ? 'Consumes ahora: tienes ' + st.energia + ' ⚡ para saltar.' : id === 'capital' ? 'Más capital: tus saltos rinden más desde ahora.' : id === 'educacion' ? 'Más educación: cada acierto te dará más energía.' : 'Tu fondo tiene ' + st.eco.fondo + ' ⚡ para resistir a La Recesión.'), 3200);
+  cerrarPregunta(); guardar(); hud();
+}
+
 /* ══════════ Controles ══════════ */
 const teclas = new Set();
 const MAPA = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'saltar', KeyW: 'saltar', Space: 'saltar' };
 addEventListener('keydown', e => {
   if (enCuenta || cerrada || (e.target.closest && e.target.closest('input,select,textarea'))) return;
   if (abierta()) {
+    if (botonesDec) { const b = !e.repeat && botonesDec[{ Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code]]; if (b && !b.disabled) b.click(); return; }   /* solo números: A y D son para moverse */
     const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyA: 0, KeyB: 1, KeyC: 2, KeyD: 3 }[e.code];
     if (k != null && botonesOp && botonesOp[k] && !botonesOp[k].disabled) botonesOp[k].click();
     else if (e.code === 'Enter' && botonSeguir) { e.preventDefault(); botonSeguir.click(); }
@@ -356,7 +389,7 @@ const villana = INTENSO ? crearVillana({ yo, lugar: i => ({ x: xDe(i), y: topeDe
   alGolpe(g) {
     if (g.tipo === 'soplido') { sonar.rafaga(); if (g.dio && E3) { E3.ataque('viento', g.dir); E3.sacudir(0.3); } }
     else { sonar.rayo(); if (E3) { E3.rayo(g.x, g.y); E3.sacudir(g.dio ? 0.8 : 0.35); }
-      if (g.dio) { const pierde = Math.max(0, Math.min(etapaDe(Math.max(1, yo.plat)) < 3 ? 1 : 2, st.energia - 1)); st.energia -= pierde; st.rayos = (st.rayos || 0) + 1; aturdidoT = 0.5; yo.buffer = 0; if (E3) { E3.cara('triste', 1.2); if (pierde) E3.texto(yo.x, yo.y + 0.9, '−' + pierde + ' ⚡', 'mal'); } pulso(); hud(); }
+      if (g.dio) { const pierde0 = Math.max(0, Math.min(etapaDe(Math.max(1, yo.plat)) < 3 ? 1 : 2, st.energia - 1)), paga = DE.cubrir(st.eco, pierde0); const pierde = pierde0 - paga; st.energia -= pierde; st.rayos = (st.rayos || 0) + 1; aturdidoT = 0.5; yo.buffer = 0; if (E3) { E3.cara('triste', 1.2); if (pierde) E3.texto(yo.x, yo.y + 0.9, '−' + pierde + ' ⚡', 'mal'); else if (paga) E3.texto(yo.x, yo.y + 0.9, '🏦 −' + paga); } pulso(); hud(); }
       else if (!g.freno && Math.abs(yo.x - g.x) < 3 && Math.abs(yo.y - g.y) < 4) { if (E3) { E3.texto(yo.x, yo.y + 0.9, '¡Esquivado!'); E3.cara('feliz', 1); } } }
     if (g.freno) { sonar.hito(); avisar('🛡️ ¡Tu escudo lo frenó!', 2000); }
     hudAtaques(); },
@@ -380,7 +413,13 @@ function niebla(dt) {
   else if (dist > NIEBLA.correa) st.niebla += Math.min(6 * dt, dist - NIEBLA.correa);   /* nunca se queda tan atrás que deje de asustar */
   else if (!(quietoT > 8 && dist < 2.5)) st.niebla += (0.5 + et * 0.07) * dt;   /* si nadie está jugando, espera cerca */
   latidoT -= dt; if (dist < 6 && latidoT <= 0) { sonar.latido(dist); latidoT = 0.42 + Math.max(0, dist) * 0.1; }
-  if (yo.y < st.niebla) {
+  if (yo.y < st.niebla && st.eco.fondo > 0) {   /* el fondo de ahorro paga el golpe: conserva su altura */
+    const paga = DE.cubrir(st.eco, DE.GOLPE), i = yo.plat; st.eco.salvadas++; sonar.hito();
+    restaurarTorre(); yo.x = xDe(i); yo.y = yo.despegue = topeDe(i); yo.vx = yo.vy = 0; yo.paraca = false; aterrizar(i, yo.y); respiro();
+    st.niebla = yo.y - NIEBLA.atras; nieblaEspera = 3;
+    if (E3) { E3.anillo(yo.x, yo.y + 0.6, '#3bb273'); E3.sacudir(0.5); E3.cara('feliz', 1.5); }
+    avisar('🏦 ¡Tu fondo pagó el golpe (' + paga + ' ⚡)! Conservas tu altura.' + (st.eco.fondo ? '' : ' Ya no te queda ahorro.'), 3800); hud(); guardar();
+  } else if (yo.y < st.niebla) {
     const pierde = Math.max(0, Math.min(NIEBLA.costo, st.energia - 1)), p = plats[st.piso];
     st.energia -= pierde; st.caidas++; tropiezo(); st.atrapadas = (st.atrapadas || 0) + 1; sonar.caida();
     restaurarTorre(); yo.x = p.x; yo.y = yo.despegue = topeDe(st.piso); yo.vx = yo.vy = 0; yo.paraca = false; aterrizar(st.piso, yo.y); respiro();
@@ -423,6 +462,7 @@ function paso(dt) {
   yo.vx += Math.max(-acel * dt, Math.min(acel * dt, dir * VMAX * PJ.vmax - yo.vx));
   sueloT = yo.enSuelo ? sueloT + dt : 0;
   if (preguntaPendiente && sueloT >= 0.2) { abrirPregunta(); if (abierta()) return; }
+  if (tocaDecidir()) { abrirDecision(); return; }
   /* Salto: con margen al dejar el borde y al pulsar antes de aterrizar */
   yo.aleteo = Math.max(0, (yo.aleteo || 0) - dt);
   yo.coyote = yo.enSuelo ? 0.12 : Math.max(0, yo.coyote - dt); yo.buffer = Math.max(0, yo.buffer - dt);
@@ -435,10 +475,11 @@ function paso(dt) {
     const ahorra = !gratis && PJ.ahorro && ((st.saltosPagados || 0) + 1) % PJ.ahorro === 0;
     if (st.energia >= costo || gratis || ahorra) {
       if (ahorra) { st.saltosPagados = 0; if (E3) E3.texto(yo.x, yo.y + 0.6, '¡Gratis!'); }
+      else if (!gratis && DE.saltoGratis(st.eco, cobra)) { if (E3) E3.texto(yo.x, yo.y + 0.6, '🏭 ¡Gratis!'); }
       else if (!gratis) { st.energia -= cobra; if (cobra > costo && E3) E3.texto(yo.x, yo.y + 0.6, '−' + cobra + ' ⚡', 'mal'); st.saltosPagados = (st.saltosPagados || 0) + 1; } yo.enSuelo = false; yo.coyote = 0; yo.paraca = false;
       if (doble && tiene('alas')) { yo.vy = Math.max(yo.vy, 4.5); yo.aleteo = 0.35; yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2, '#ffffff'); }
-      else if (doble) { yo.vy = DOBLE * PJ.doble * (tiene('super') ? 1.25 : 1); yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
-      else { yo.vy = SALTO * PJ.salto * (tiene('super') ? 1.3 : 1); yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6);
+      else if (doble) { yo.vy = DOBLE * PJ.doble * impulso() * (tiene('super') ? 1.25 : 1); yo.dobleUsado = true; sonar.doble(); if (E3) E3.anillo(yo.x, yo.y + 0.2); }
+      else { yo.vy = SALTO * PJ.salto * impulso() * (tiene('super') ? 1.3 : 1); yo.despegue = yo.y; yo.dobleUsado = false; sonar.salto(); if (E3) E3.polvo(yo.x, yo.y, 0.6);
         const base = plats[yo.plat]; if (base && base.dx) yo.vx += base.dx / dt; }
       if (!gratis && st.energia === 1 && respondidas.size < N) avisar('¡Te queda 1 ⚡! Pulsa RESPONDER cuando estés sobre una plataforma.', 2500);
       hud();
@@ -481,6 +522,7 @@ function paso(dt) {
     if (hito >= 10 && hito > (st.hito || 0)) { st.hito = hito; sonar.hito(); cartel('¡' + hito + ' m!', ['¡Vas volando!', '¡Imparable!', '¡Qué escalador!', '¡Sigue así!', '¡Casi en las nubes!'][hito / 10 % 5]); if (E3) { E3.confeti(yo.x, yo.y + 1.5, 40); E3.cara('feliz', 1.5); } }
   }
   /* Sin energía y sin preguntas: la escalada termina */
+  if (respondidas.size >= N && st.energia === 0 && st.eco.fondo > 0 && !st.cumbre) { st.energia = st.eco.fondo; st.eco.fondo = 0; sonar.energia(); pulso(); avisar('🏦 Usas lo que te quedaba en el fondo: +' + st.energia + ' ⚡.', 3500); hud(); }
   if (respondidas.size >= N && st.energia === 0 && yo.enSuelo && !st.cumbre && !st.agotado) {
     quietoSinEnergia += dt; if (quietoSinEnergia > 2.5) { avisar('Se acabó tu energía: llegaste a ' + Math.round(st.alturaMax) + ' m.'); finalizar(); }
   } else quietoSinEnergia = 0;
@@ -678,9 +720,17 @@ async function finalizar() {
   $('juego').hidden = true; corriendo = false; musica(false); document.body.classList.add('en-final'); if (E3) E3.quitarTextos();
   const sg = Math.round(st.tiempoMs / 1000), tSg = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   sesion.mostrarResumen($('final'), res, { titulo: st.cumbre ? '¡LLEGASTE A LA CUMBRE!' : st.agotado ? 'SE ACABÓ EL TIEMPO DE ESCALADA' : 'ESCALADA TERMINADA', subtitulo: 'Llegaste a la etapa ' + (st.etapa + 1) + ': ' + ETAPAS[st.etapa].nombre + (st.cumbre ? ', en lo más alto de la economía.' : '.'),
-    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ...(INTENSO ? [['Veces que te alcanzó la niebla', st.atrapadas || 0], ['Rayos que te dieron', st.rayos || 0]] : []), ['Personaje', personaje(st.personaje).nombre]] });
-  recompensas();
+    datos: [[Math.round(st.alturaMax) + ' m', 'Altura máxima'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tSg, 'Tiempo escalando'], [st.caidas, 'Caídas']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Altura máxima', Math.round(st.alturaMax) + ' m'], ['Tiempo escalando', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'], ['Caídas', st.caidas], ...(INTENSO ? [['Veces que te alcanzó la niebla', st.atrapadas || 0], ['Rayos que te dieron', st.rayos || 0]] : []), ...(st.eco.hist.length ? [['Decisiones por etapa', st.eco.hist.map(h => ETAPAS[h[0]].nombre + ': ' + DE.OPCIONES[h[1]].nombre.toLowerCase()).join('; ')]] : []), ['Personaje', personaje(st.personaje).nombre]] });
+  explicarCrecimiento(); recompensas();
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(salaFin || s, sala); if (t) $('final').append(t); }).catch(() => {});
+}
+
+/* Cierre: qué decidió en cada etapa, qué le costó y qué le devolvió */
+function explicarCrecimiento() {
+  const R = DE.resumen(st.eco); if (!R) return;
+  const t = el('div', 'ev-card cc-premios cc-crece'), fila = el('ol', 'cc-crece-fila'); t.append(el('h3', null, '📈 Cómo creciste'));
+  st.eco.hist.forEach(([e, id]) => { const li = el('li', id); li.append(el('i', null, DE.OPCIONES[id].ico), el('b', null, ETAPAS[e].nombre), el('small', null, id === 'consumir' ? 'Consumir' : id === 'capital' ? 'Capital' : id === 'educacion' ? 'Educación' : 'Ahorro')); fila.append(li); });
+  t.append(fila, ...R.textos.map(x => el('p', 'cc-crece-txt', x)), el('p', 'cc-crece-idea', '💡 ' + R.idea)); $('final').append(t);
 }
 
 /* Recompensas: los metros de esta escalada se suman al perfil (una sola vez) y desbloquean accesorios */
@@ -726,4 +776,4 @@ if (sesion.estadoGuardado) avisar('Continúas donde ibas: ' + Math.round(yo.y) +
 else { st.tuto = 0; tutorial(0); }
 if (st.agotado) { sueloT = 1; yo.enSuelo = true; setTimeout(finalizar, 800); }
 else if (st.cumbre && respondidas.size < N) setTimeout(abrirPregunta, 800);
-window.__cc = { limite, tropiezo, atq, villana, cuantaNoche, INTENSO, NIEBLA, INI_FINAL, enFinal, sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
+window.__cc = { DE, COSTO, tocaDecidir, abrirDecision, decidir, limite, tropiezo, atq, villana, cuantaNoche, INTENSO, NIEBLA, INI_FINAL, enFinal, sala, otros, ponerPJ: id => { PJ = fisica(id); st.personaje = id; if (E3) E3.personaje(personaje(id)); }, get PJ() { return PJ; }, get caidas() { return caidas; }, peligros, marcaAterrizaje, darPoder, ponerRegalo, perfil, PODERES, E3, get st() { return st; }, yo, plats, orbes, sesion, teclas, paso, abrirPregunta, E_OK, get respondidas() { return respondidas; } };   /* solo para pruebas */
